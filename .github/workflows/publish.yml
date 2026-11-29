@@ -1,4 +1,4 @@
-# Publishes the package to pub.dev on a pull request into main.
+# Publishes the package to pub.dev when a version tag is pushed.
 #
 # The checks and the one-off pub.dev setup live in CtrlAltDevelop/ci-workflows
 # (dart-publish.yml), pinned to a release tag. Bump the tag to pick up a fix.
@@ -6,8 +6,8 @@
 name: Publish
 
 on:
-  pull_request:
-    branches: [main]
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
 
 permissions: {}
 
