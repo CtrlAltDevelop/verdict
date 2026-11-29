@@ -107,11 +107,24 @@ sealed class Result<T> {
   };
 
   /// The three-result counterpart to [zip].
+  ///
+  /// Matched in one go rather than as `zip(zip(a, b), c)`, which built two
+  /// throwaway results, a throwaway record and a closure to unpack them.
   static Result<(A, B, C)> zip3<A, B, C>(
     Result<A> a,
     Result<B> b,
     Result<C> c,
-  ) => zip(zip(a, b), c).map((pair) => (pair.$1.$1, pair.$1.$2, pair.$2));
+  ) => switch ((a, b, c)) {
+    (
+      Ok(value: final valueA),
+      Ok(value: final valueB),
+      Ok(value: final valueC),
+    ) =>
+      Ok((valueA, valueB, valueC)),
+    (Err(:final failure), _, _) => Err<(A, B, C)>(failure),
+    (_, Err(:final failure), _) => Err<(A, B, C)>(failure),
+    (_, _, Err(:final failure)) => Err<(A, B, C)>(failure),
+  };
 
   /// Whether this is an [Ok].
   bool get isOk;
@@ -258,6 +271,46 @@ sealed class Result<T> {
         Ok() => this,
         Err(:final failure) => transform(failure),
       };
+
+  /// The asynchronous counterpart to [recover].
+  ///
+  /// [transform] runs only on an [Err], so an [Ok] costs nothing beyond the
+  /// future this returns.
+  Future<Result<T>> recoverAsync(
+    Future<T> Function(Failure failure) transform,
+  ) async => switch (this) {
+    Ok() => this,
+    Err(:final failure) => Ok<T>(await transform(failure)),
+  };
+
+  /// The asynchronous counterpart to [recoverWith] — the fallback that may
+  /// itself fail, when reaching it is asynchronous.
+  ///
+  /// This is the usual shape of a cache fallback, since reading the cache is
+  /// a future and may come back empty:
+  ///
+  /// ```dart
+  /// final user = await api
+  ///     .getUser(id)
+  ///     .recoverWithAsync((_) => cache.getUser(id));
+  /// ```
+  Future<Result<T>> recoverWithAsync(
+    Future<Result<T>> Function(Failure failure) transform,
+  ) async => switch (this) {
+    Ok() => this,
+    Err(:final failure) => await transform(failure),
+  };
+
+  /// The asynchronous counterpart to [mapFailure].
+  ///
+  /// For a re-label that has to go and look something up first — resolving a
+  /// server error code into a localised message, say.
+  Future<Result<T>> mapFailureAsync(
+    Future<Failure> Function(Failure failure) transform,
+  ) async => switch (this) {
+    Ok() => this,
+    Err(:final failure) => Err<T>(await transform(failure)),
+  };
 
   /// Runs [action] when this is an [Ok] and returns this result unchanged.
   ///
@@ -407,6 +460,21 @@ extension FutureResult<T> on Future<Result<T>> {
   Future<Result<T>> recoverWith(
     Result<T> Function(Failure failure) transform,
   ) => then((result) => result.recoverWith(transform));
+
+  /// Awaits this result, then applies [Result.recoverAsync].
+  Future<Result<T>> recoverAsync(
+    Future<T> Function(Failure failure) transform,
+  ) => then((result) => result.recoverAsync(transform));
+
+  /// Awaits this result, then applies [Result.recoverWithAsync].
+  Future<Result<T>> recoverWithAsync(
+    Future<Result<T>> Function(Failure failure) transform,
+  ) => then((result) => result.recoverWithAsync(transform));
+
+  /// Awaits this result, then applies [Result.mapFailureAsync].
+  Future<Result<T>> mapFailureAsync(
+    Future<Failure> Function(Failure failure) transform,
+  ) => then((result) => result.mapFailureAsync(transform));
 
   /// Awaits this result, then applies [Result.onOk].
   Future<Result<T>> onOk(void Function(T value) action) =>

@@ -450,4 +450,96 @@ void main() {
       expect(await Future.value(const Err<int>(_failure)).isErr, isTrue);
     });
   });
+
+  group('async recovery', () {
+    test('recoverAsync turns an Err into an Ok', () async {
+      expect(
+        await const Err<int>(_failure).recoverAsync((f) async => f.code ?? 0),
+        const Ok<int>(400),
+      );
+    });
+
+    test(
+      'recoverAsync leaves an Ok untouched without calling transform',
+      () async {
+        var called = false;
+        final result = await const Ok<int>(1).recoverAsync((_) async {
+          called = true;
+          return 9;
+        });
+
+        expect(result, const Ok<int>(1));
+        expect(called, isFalse);
+      },
+    );
+
+    test('recoverWithAsync can recover into another Ok', () async {
+      expect(
+        await const Err<int>(
+          _failure,
+        ).recoverWithAsync((_) async => const Ok<int>(2)),
+        const Ok<int>(2),
+      );
+    });
+
+    test('recoverWithAsync can fail again with a different failure', () async {
+      expect(
+        await const Err<int>(
+          _failure,
+        ).recoverWithAsync((_) async => const Err<int>(_other)),
+        const Err<int>(_other),
+      );
+    });
+
+    test('recoverWithAsync leaves an Ok untouched', () async {
+      expect(
+        await const Ok<int>(
+          1,
+        ).recoverWithAsync((_) async => const Err<int>(_other)),
+        const Ok<int>(1),
+      );
+    });
+
+    test('mapFailureAsync replaces the failure of an Err', () async {
+      expect(
+        await const Err<int>(_failure).mapFailureAsync((_) async => _other),
+        const Err<int>(_other),
+      );
+    });
+
+    test('mapFailureAsync leaves an Ok untouched', () async {
+      expect(
+        await const Ok<int>(1).mapFailureAsync((_) async => _other),
+        const Ok<int>(1),
+      );
+    });
+
+    test('the future extension chains all three', () async {
+      Future<Result<int>> err() async => const Err<int>(_failure);
+      Future<Result<int>> ok() async => const Ok<int>(1);
+
+      expect(await err().recoverAsync((_) async => 7), const Ok<int>(7));
+      expect(
+        await err().recoverWithAsync((_) async => const Ok<int>(8)),
+        const Ok<int>(8),
+      );
+      expect(
+        await err().mapFailureAsync((_) async => _other),
+        const Err<int>(_other),
+      );
+      expect(await ok().recoverAsync((_) async => 7), const Ok<int>(1));
+    });
+
+    test('recoverWithAsync falls back to a cache mid-chain', () async {
+      Future<Result<int>> fetch() async => const Err<int>(_failure);
+      Future<Result<int>> cache() async => const Ok<int>(42);
+
+      final value = await fetch()
+          .recoverWithAsync((_) => cache())
+          .map((n) => n + 1)
+          .getOrElse(-1);
+
+      expect(value, 43);
+    });
+  });
 }
