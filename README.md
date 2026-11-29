@@ -28,6 +28,9 @@ switch (await getUser('ada')) {
 }
 ```
 
+**[Try it in the browser →](https://ctrlaltdevelop.github.io/verdict/)** — that
+same example, running, with a button per failure path.
+
 ## Why
 
 Exceptions do not appear in a function's type, so nothing stops a caller from
