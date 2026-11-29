@@ -244,4 +244,51 @@ void main() {
       expect(guardSync<int>(() => 1), const Ok<int>(1));
     });
   });
+
+  group('guardWithRetry retryIf', () {
+    test('stops immediately when retryIf declines the error', () async {
+      var attempts = 0;
+      final result = await guardWithRetry<int>(
+        () async {
+          attempts++;
+          throw StateError('fatal');
+        },
+        const DefaultFailureMapper(),
+        3,
+        null,
+        (error) => error is! StateError,
+      );
+      expect(attempts, 1);
+      expect(result.isErr, isTrue);
+    });
+
+    test('keeps retrying while retryIf accepts the error', () async {
+      var attempts = 0;
+      final result = await guardWithRetry<int>(
+        () async {
+          attempts++;
+          if (attempts < 3) throw _TimeoutError();
+          return attempts;
+        },
+        const DefaultFailureMapper(),
+        3,
+        null,
+        (error) => error is _TimeoutError,
+      );
+      expect(result, const Ok<int>(3));
+    });
+
+    test('retries every error when retryIf is omitted', () async {
+      var attempts = 0;
+      await guardWithRetry<int>(
+        () async {
+          attempts++;
+          throw StateError('flaky');
+        },
+        const DefaultFailureMapper(),
+        3,
+      );
+      expect(attempts, 3);
+    });
+  });
 }

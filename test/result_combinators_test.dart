@@ -347,4 +347,107 @@ void main() {
       expect(failures, [_failure]);
     });
   });
+
+  group('ensure', () {
+    test('keeps an Ok whose value satisfies the predicate', () {
+      expect(
+        const Ok<int>(2).ensure((value) => value.isEven, (_) => _failure),
+        const Ok<int>(2),
+      );
+    });
+
+    test('turns an Ok whose value fails the predicate into an Err', () {
+      expect(
+        const Ok<int>(3).ensure((value) => value.isEven, (_) => _failure),
+        const Err<int>(_failure),
+      );
+    });
+
+    test('passes the offending value to the failure builder', () {
+      final result = const Ok<int>(3).ensure(
+        (value) => value.isEven,
+        (value) => ApiFailure(title: 'odd', message: '$value is odd'),
+      );
+      expect(result.failureOrNull?.message, '3 is odd');
+    });
+
+    test('passes an Err through without calling the predicate', () {
+      var called = false;
+      final result = const Err<int>(_other).ensure((_) {
+        called = true;
+        return true;
+      }, (_) => _failure);
+      expect(result, const Err<int>(_other));
+      expect(called, isFalse);
+    });
+
+    test('is available on an un-awaited result', () async {
+      final result = await Future.value(
+        const Ok<int>(3),
+      ).ensure((value) => value.isEven, (_) => _failure);
+      expect(result, const Err<int>(_failure));
+    });
+  });
+
+  group('collectAsync', () {
+    test('collects every value when all results are Ok', () async {
+      final result = await Result.collectAsync([
+        Future.value(const Ok<int>(1)),
+        Future.value(const Ok<int>(2)),
+      ]);
+      expect(result.valueOrNull, [1, 2]);
+    });
+
+    test(
+      'returns the first failure in order when any result is an Err',
+      () async {
+        final result = await Result.collectAsync([
+          Future.value(const Ok<int>(1)),
+          Future.value(const Err<int>(_failure)),
+          Future.value(const Err<int>(_other)),
+        ]);
+        expect(result, const Err<List<int>>(_failure));
+      },
+    );
+
+    test('awaits every future rather than short-circuiting', () async {
+      var completed = 0;
+      await Result.collectAsync([
+        Future.value(const Err<int>(_failure)),
+        Future(() {
+          completed++;
+          return const Ok<int>(2);
+        }),
+      ]);
+      expect(completed, 1);
+    });
+
+    test('returns an empty Ok for no results', () async {
+      expect((await Result.collectAsync<int>(const [])).valueOrNull, isEmpty);
+    });
+  });
+
+  group('future extension gaps', () {
+    test('tap sees the result and passes it through', () async {
+      Result<int>? seen;
+      final result = await Future.value(
+        const Ok<int>(1),
+      ).tap((value) => seen = value);
+      expect(seen, const Ok<int>(1));
+      expect(result, const Ok<int>(1));
+    });
+
+    test('valueOrThrow unwraps an Ok and throws on an Err', () async {
+      expect(await Future.value(const Ok<int>(1)).valueOrThrow, 1);
+      expect(
+        Future.value(const Err<int>(_failure)).valueOrThrow,
+        throwsA(isA<FailureException>()),
+      );
+    });
+
+    test('isOk and isErr report the awaited branch', () async {
+      expect(await Future.value(const Ok<int>(1)).isOk, isTrue);
+      expect(await Future.value(const Err<int>(_failure)).isErr, isTrue);
+    });
+  });
 }

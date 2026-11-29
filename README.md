@@ -98,6 +98,13 @@ err.getOrElseWith((f) => f.code ?? -1);                 // fallback from f
 `valueOrThrow` throws a `FailureException` for the rare edge — a test, a
 `main` — where a failure genuinely cannot be handled.
 
+`ensure` fails an `Ok` whose value arrived fine but is not usable, without
+breaking the chain to write an `if`:
+
+```dart
+cart.ensure((c) => c.isNotEmpty, (_) => const CartEmptyFailure());
+```
+
 Several results collapse into one with `Result.collect`, which short-circuits
 on the first failure, and a nested `Result<Result<T>>` collapses with
 `flatten()`:
@@ -123,6 +130,13 @@ final name = await repository
 ```
 
 The first failure short-circuits the rest of the chain, untouched.
+
+`Result.collectAsync` is the batch counterpart: every future runs
+concurrently, and the values are collected once all of them settle.
+
+```dart
+await Result.collectAsync(ids.map(repository.getUser)); // Result<List<User>>
+```
 
 For operations whose success carries no payload, use `Result<Unit>` and return
 `const Ok(unit)`:
@@ -224,6 +238,20 @@ Future<Result<User>> getUser(String id) =>
 `guardSync` is the synchronous counterpart. The mapper is optional and
 defaults to `DefaultFailureMapper` — fine for a script, but pass your own
 anywhere the caller must tell a timeout apart from an expired session.
+
+`guardWithRetry` retries a flaky call first. Give it a `retryIf` whenever the
+call can also fail in ways no retry will fix — a rejected password, a 404 —
+so those fail immediately instead of sleeping through every attempt:
+
+```dart
+guardWithRetry(
+  () => _api.fetchUser(id),
+  mapper,
+  3,
+  (attempt) => Duration(milliseconds: 200 * attempt),
+  (error) => error is SocketException,
+);
+```
 
 ### failureOrigin
 
