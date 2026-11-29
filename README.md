@@ -40,7 +40,7 @@ analyzer points at every site that must now handle it.
 
 ```yaml
 dependencies:
-  verdict: ">=3.0.0 <4.0.0"
+  verdict: ">=2.3.0 <3.0.0"
 ```
 
 Requires Dart 3.12.0 or newer — Flutter 3.44.0 or newer, if you are on

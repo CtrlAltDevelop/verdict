@@ -1,9 +1,8 @@
-## 3.0.0
+## 2.3.0
 
-**Relicensed from MIT to AGPL-3.0-only.** This is the reason for the major
-version: nothing in the API breaks, but a project picking this up through a
-caret range would otherwise move from a permissive licence to a copyleft one
-without being asked. Staying on 2.2.1 keeps the MIT terms.
+**Relicensed from MIT to AGPL-3.0-only.** The API is unchanged, but the terms
+are not: upgrading into this version moves a project from a permissive licence
+to a copyleft one. Staying on 2.2.1 keeps the MIT terms.
 
 - Added `Result.ensure`, failing an `Ok` whose value does not satisfy a
   predicate — for a value that arrived successfully but is not usable.
