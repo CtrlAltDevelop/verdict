@@ -1,3 +1,10 @@
+## 2.3.1
+
+- No change to the public API. The README now links the live example at
+  ctrlaltdevelop.github.io/verdict from under the opening code sample, rather
+  than only from a badge and a section at the foot of the page. Documentation
+  reaches pub.dev only with a release, hence the version.
+
 ## 2.3.0
 
 **Relicensed from MIT to AGPL-3.0-only.** The API is unchanged, but the terms
