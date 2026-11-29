@@ -95,6 +95,15 @@ err.recoverWith((f) => cache.read());                   // Ok(…) or Err(…)
 err.getOrElseWith((f) => f.code ?? -1);                 // fallback from f
 ```
 
+Each of those three has an async counterpart, for when reaching the fallback
+is itself a future — which a cache read usually is:
+
+```dart
+await err.recoverAsync((f) async => await defaults.load());
+await err.recoverWithAsync((f) => cache.read());        // Ok(…) or Err(…)
+await err.mapFailureAsync((f) => localise(f));
+```
+
 `onOk` / `onErr` run a side effect and hand the result straight back, and
 `valueOrThrow` throws a `FailureException` for the rare edge — a test, a
 `main` — where a failure genuinely cannot be handled.
@@ -117,9 +126,10 @@ Result.collect([Ok(1), Err(failure)]); // Err(failure)
 
 ### Async chaining
 
-Every combinator has an async counterpart (`mapAsync`, `flatMapAsync`), and
-the same names exist on `Future<Result<T>>` — so a pipeline reads forwards
-instead of nesting `await`s:
+Every combinator has an async counterpart (`mapAsync`, `flatMapAsync`,
+`recoverAsync`, `recoverWithAsync`, `mapFailureAsync`), and the same names
+exist on `Future<Result<T>>` — so a pipeline reads forwards instead of
+nesting `await`s:
 
 ```dart
 final name = await repository
