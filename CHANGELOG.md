@@ -1,4 +1,9 @@
-## 2.3.0
+## 3.0.0
+
+**Relicensed from MIT to AGPL-3.0-only.** This is the reason for the major
+version: nothing in the API breaks, but a project picking this up through a
+caret range would otherwise move from a permissive licence to a copyleft one
+without being asked. Staying on 2.2.1 keeps the MIT terms.
 
 - Added `Result.ensure`, failing an `Ok` whose value does not satisfy a
   predicate — for a value that arrived successfully but is not usable.
@@ -15,6 +20,10 @@
 - Performance: the `Future<Result<T>>` combinators are now `then`-based
   rather than `async`, dropping an async body per link in a chain, and
   `isOk` / `isErr` are constants on `Ok` and `Err` instead of type tests.
+- The example now runs in the browser: `example/web` compiles
+  `example/verdict_example.dart` with `dart compile js`, and a `Pages`
+  workflow deploys it to ctrlaltdevelop.github.io/verdict. The published
+  package is untouched by it — no new pubspec, dependency or Flutter.
 
 ## 2.2.1
 
