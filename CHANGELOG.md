@@ -1,3 +1,8 @@
+## 2.3.2
+
+- No change to the public API. CI, Pages and Publish workflows now run on pull
+  requests into main, and call the shared ci-workflows pinned to v1.2.0.
+
 ## 2.3.1
 
 - No change to the public API. The README now links the live example at
