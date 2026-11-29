@@ -5,6 +5,7 @@
 [![CI](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml)
 [![license: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/CtrlAltDevelop/verdict/blob/main/LICENSE)
 [![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
+[![demo](https://img.shields.io/badge/demo-live-success)](https://ctrlaltdevelop.github.io/verdict/)
 [![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/verdict)](https://github.com/CtrlAltDevelop/verdict/commits)
 
 A sealed `Result` type and a structured `Failure` hierarchy for Dart, so
@@ -270,6 +271,20 @@ Use `skipFiles` for your own helper files whose frames would otherwise shadow
 the real origin. Closures are reported as `caller.<anonymous closure>`, so
 call it from a named method when you want a precise label. It parses a stack
 trace, so keep it on error paths only.
+
+## Example
+
+[`example/verdict_example.dart`](example/verdict_example.dart) walks a
+repository through every failure path. It runs in the browser at
+**[ctrlaltdevelop.github.io/verdict](https://ctrlaltdevelop.github.io/verdict/)** —
+the same file, compiled with `dart compile js`, with a button per id so you
+can see which `Failure` each error maps to.
+
+Locally:
+
+```sh
+dart run example/verdict_example.dart
+```
 
 ## With BLoC
 
