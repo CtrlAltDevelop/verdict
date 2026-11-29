@@ -1,3 +1,21 @@
+## 2.3.0
+
+- Added `Result.ensure`, failing an `Ok` whose value does not satisfy a
+  predicate — for a value that arrived successfully but is not usable.
+- Added `Result.collectAsync`, awaiting a batch of `Future<Result<T>>`
+  concurrently and collecting them, where chaining `flatMapAsync` would run
+  them one after another.
+- Added a `retryIf` predicate to `guardWithRetry`, so errors no retry will
+  fix fail on the first attempt instead of sleeping through every one.
+- Filled the gaps in the `Future<Result<T>>` extension: `ensure`, `tap`,
+  `valueOrThrow`, `isOk` and `isErr` now exist there too.
+- Performance: `failureOrigin` no longer rebuilds its regular expressions on
+  every call, and walks the stack trace line by line instead of splitting the
+  whole thing into a list to read one frame from it.
+- Performance: the `Future<Result<T>>` combinators are now `then`-based
+  rather than `async`, dropping an async body per link in a chain, and
+  `isOk` / `isErr` are constants on `Ok` and `Err` instead of type tests.
+
 ## 2.2.1
 
 - No change to the public API. `lib/src/result.dart` and two test files
