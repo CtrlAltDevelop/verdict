@@ -2,7 +2,9 @@
 #
 # `v<version>` publishes that version. The checks (tag on main, matches the
 # pubspec, has a CHANGELOG entry) and the one-off pub.dev setup live in
-# CtrlAltDevelop/ci-workflows (dart-publish.yml).
+# CtrlAltDevelop/ci-workflows (dart-publish.yml), tracked at @main so a fix
+# there lands here without a bump. That ref is mutable: whoever can push to
+# ci-workflows can publish this package. Pin a tag if that stops being fine.
 
 name: Publish
 
@@ -15,7 +17,7 @@ permissions: {}
 jobs:
   publish:
     name: Publish
-    uses: CtrlAltDevelop/ci-workflows/.github/workflows/dart-publish.yml@v1.2.0
+    uses: CtrlAltDevelop/ci-workflows/.github/workflows/dart-publish.yml@main
     permissions:
       contents: read
       id-token: write
