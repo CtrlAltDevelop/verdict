@@ -3,7 +3,9 @@
 [![pub package](https://img.shields.io/pub/v/verdict.svg)](https://pub.dev/packages/verdict)
 [![pub points](https://img.shields.io/pub/points/verdict)](https://pub.dev/packages/verdict/score)
 [![CI](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml)
-[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/CtrlAltDevelop/verdict/blob/main/LICENSE)
+[![license: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/CtrlAltDevelop/verdict/blob/main/LICENSE)
+[![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
+[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/verdict)](https://github.com/CtrlAltDevelop/verdict/commits)
 
 A sealed `Result` type and a structured `Failure` hierarchy for Dart, so
 fallible calls return a typed verdict instead of throwing across layer
@@ -256,4 +258,4 @@ importing both needs a prefix. Use this package for pure-Dart layers and
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+AGPL-3.0-only — see [LICENSE](LICENSE).
