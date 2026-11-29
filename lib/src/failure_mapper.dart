@@ -64,9 +64,10 @@ class DefaultFailureMapper implements FailureMapper {
   @override
   Failure map(Object error, [StackTrace? stackTrace]) {
     final origin = failureOrigin(stackTrace: stackTrace);
+    final text = error.toString();
     final message = error is Exception
-        ? error.toString().replaceFirst('Exception: ', '')
-        : error.toString();
+        ? text.replaceFirst(_exceptionPrefix, '')
+        : text;
     return UnknownFailure(
       title: origin,
       message: message,
@@ -170,6 +171,14 @@ Result<T> guardSync<T>(
 // `_framedMethod` keeps the whole method name even when it contains a space
 // (`new Foo.bar`); `_bareMethod` is the fallback for frames with no `(...)`
 // part, as obfuscated and web traces produce.
+// Anchored at the start, and covering the class name, because every named
+// exception in dart:core ends in `Exception`: a bare
+// `replaceFirst('Exception: ', '')` matched mid-string and turned
+// `FormatException: bad input` into `Formatbad input`. Stripping the whole
+// prefix also keeps `Exception('x')` and `FormatException('x')` consistent
+// with each other.
+final RegExp _exceptionPrefix = RegExp(r'^\w*Exception: ');
+
 final RegExp _framedMethod = RegExp(r'#\d+\s+(.+?)\s+\(');
 final RegExp _bareMethod = RegExp(r'#\d+\s+(\S+)');
 
@@ -210,9 +219,16 @@ String failureOrigin({
     final line = trace.substring(start, end);
     start = end + 1;
 
-    if (line.trim().isEmpty) continue;
+    // `isEmpty` rather than `trim().isEmpty`: a whitespace-only line matches
+    // neither pattern below, so it falls through on its own, and this skips
+    // the per-frame allocation trimming would cost.
+    if (line.isEmpty) continue;
     if (line.contains(ownPackage)) continue;
-    if (skipFiles.any(line.contains)) continue;
+    // `line.contains` is torn off into a closure before `any` runs, so the
+    // guard keeps that allocation off the path callers who pass no
+    // `skipFiles` take. Both are allocation savings; neither moves the clock
+    // measurably, since this loop is dominated by the regex below.
+    if (skipFiles.isNotEmpty && skipFiles.any(line.contains)) continue;
 
     final match =
         _framedMethod.firstMatch(line) ?? _bareMethod.firstMatch(line);

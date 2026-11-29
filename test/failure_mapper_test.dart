@@ -52,6 +52,25 @@ void main() {
       expect(failure, isA<UnknownFailure>());
       expect(failure.message, 'raw');
     });
+
+    test('strips the prefix only at the start, not mid-message', () {
+      // Every named exception in dart:core ends in `Exception`, so a blind
+      // replaceFirst eats the tail of the class name too: `FormatException:
+      // bad input` would come out as `Formatbad input`.
+      final failure = const DefaultFailureMapper().map(
+        const FormatException('bad input'),
+      );
+
+      expect(failure.message, 'bad input');
+    });
+
+    test('keeps a message that merely mentions an exception', () {
+      final failure = const DefaultFailureMapper().map(
+        Exception('wrapped Exception: inner'),
+      );
+
+      expect(failure.message, 'wrapped Exception: inner');
+    });
   });
 
   group('CompositeFailureMapper', () {
