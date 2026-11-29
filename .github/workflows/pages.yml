@@ -9,12 +9,11 @@
 name: Pages
 
 on:
-  push:
+  pull_request:
     branches: [main]
-  workflow_dispatch:
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 permissions: {}

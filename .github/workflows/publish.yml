@@ -1,23 +1,20 @@
-# Publishes the package to pub.dev when a version tag is pushed.
+# Publishes the package to pub.dev on a pull request into main.
 #
-# `v<version>` publishes that version. The checks (tag on main, matches the
-# pubspec, has a CHANGELOG entry) and the one-off pub.dev setup live in
-# CtrlAltDevelop/ci-workflows (dart-publish.yml), tracked at @main so a fix
-# there lands here without a bump. That ref is mutable: whoever can push to
-# ci-workflows can publish this package. Pin a tag if that stops being fine.
+# The checks and the one-off pub.dev setup live in CtrlAltDevelop/ci-workflows
+# (dart-publish.yml), pinned to a release tag. Bump the tag to pick up a fix.
 
 name: Publish
 
 on:
-  push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  pull_request:
+    branches: [main]
 
 permissions: {}
 
 jobs:
   publish:
     name: Publish
-    uses: CtrlAltDevelop/ci-workflows/.github/workflows/dart-publish.yml@main
+    uses: CtrlAltDevelop/ci-workflows/.github/workflows/dart-publish.yml@v1.2.0
     permissions:
       contents: read
       id-token: write
