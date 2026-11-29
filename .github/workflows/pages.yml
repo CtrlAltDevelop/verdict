@@ -1,0 +1,53 @@
+# Publishes the example to https://ctrlaltdevelop.github.io/verdict/
+# Repo Settings → Pages → Source must be "GitHub Actions".
+#
+# The package is pure Dart, so there is no Flutter web build to run: the
+# console example in example/ is compiled to JavaScript with the SDK's own
+# dart2js and dropped next to example/web/index.html, which runs it in the
+# page. Nothing here is a dependency of the published package.
+
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub get
+      - name: Compile the example for the web
+        run: |
+          mkdir -p build/web
+          cp example/web/index.html build/web/
+          dart compile js example/web/main.dart -o build/web/main.dart.js -O2
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

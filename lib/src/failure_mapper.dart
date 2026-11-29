@@ -64,9 +64,10 @@ class DefaultFailureMapper implements FailureMapper {
   @override
   Failure map(Object error, [StackTrace? stackTrace]) {
     final origin = failureOrigin(stackTrace: stackTrace);
+    final text = error.toString();
     final message = error is Exception
-        ? error.toString().replaceFirst('Exception: ', '')
-        : error.toString();
+        ? text.replaceFirst(_exceptionPrefix, '')
+        : text;
     return UnknownFailure(
       title: origin,
       message: message,
@@ -114,18 +115,37 @@ Future<Result<T>> guard<T>(
 /// [delayBetweenAttempts] runs between attempts, not before the first one or
 /// after the last. [maxAttempts] must be at least 1, in which case this
 /// behaves exactly like [guard].
+///
+/// [retryIf] decides which errors are worth another attempt; it defaults to
+/// retrying everything. Pass one whenever the call can fail in ways no
+/// number of retries will fix — a rejected password, a 404 — so those fail
+/// immediately instead of sleeping through every attempt:
+///
+/// ```dart
+/// guardWithRetry(
+///   () => _api.fetchUser(),
+///   mapper,
+///   3,
+///   (attempt) => Duration(milliseconds: 200 * attempt),
+///   (error) => error is SocketException,
+/// );
+/// ```
 Future<Result<T>> guardWithRetry<T>(
   Future<T> Function() body, [
   FailureMapper mapper = const DefaultFailureMapper(),
   int maxAttempts = 3,
   Duration Function(int attempt)? delayBetweenAttempts,
+  bool Function(Object error)? retryIf,
 ]) async {
   assert(maxAttempts >= 1, 'maxAttempts must be at least 1');
   for (var attempt = 1; ; attempt++) {
     try {
       return Ok<T>(await body());
     } catch (error, stackTrace) {
-      if (attempt >= maxAttempts) return Err<T>(mapper.map(error, stackTrace));
+      final isLastAttempt = attempt >= maxAttempts;
+      if (isLastAttempt || !(retryIf?.call(error) ?? true)) {
+        return Err<T>(mapper.map(error, stackTrace));
+      }
       if (delayBetweenAttempts != null) {
         await Future<void>.delayed(delayBetweenAttempts(attempt));
       }
@@ -144,6 +164,23 @@ Result<T> guardSync<T>(
     return Err<T>(mapper.map(error, stackTrace));
   }
 }
+
+// Compiled once: `failureOrigin` runs on every mapped error, and a `RegExp`
+// literal in a function body is rebuilt on each call.
+//
+// `_framedMethod` keeps the whole method name even when it contains a space
+// (`new Foo.bar`); `_bareMethod` is the fallback for frames with no `(...)`
+// part, as obfuscated and web traces produce.
+// Anchored at the start, and covering the class name, because every named
+// exception in dart:core ends in `Exception`: a bare
+// `replaceFirst('Exception: ', '')` matched mid-string and turned
+// `FormatException: bad input` into `Formatbad input`. Stripping the whole
+// prefix also keeps `Exception('x')` and `FormatException('x')` consistent
+// with each other.
+final RegExp _exceptionPrefix = RegExp(r'^\w*Exception: ');
+
+final RegExp _framedMethod = RegExp(r'#\d+\s+(.+?)\s+\(');
+final RegExp _bareMethod = RegExp(r'#\d+\s+(\S+)');
 
 /// Best-effort name of the call site that produced a failure, for use as
 /// [Failure.title].
@@ -173,16 +210,28 @@ String failureOrigin({
   // skipping those frames would hide the very call site we are looking for.
   const ownPackage = 'package:verdict/';
 
-  for (final line in (stackTrace ?? StackTrace.current).toString().split(
-    '\n',
-  )) {
-    if (line.trim().isEmpty) continue;
+  // Walked line by line rather than `split`, so a deep stack trace does not
+  // allocate a list of every frame to read only the first usable one.
+  final trace = (stackTrace ?? StackTrace.current).toString();
+  for (var start = 0; start < trace.length;) {
+    final newline = trace.indexOf('\n', start);
+    final end = newline == -1 ? trace.length : newline;
+    final line = trace.substring(start, end);
+    start = end + 1;
+
+    // `isEmpty` rather than `trim().isEmpty`: a whitespace-only line matches
+    // neither pattern below, so it falls through on its own, and this skips
+    // the per-frame allocation trimming would cost.
+    if (line.isEmpty) continue;
     if (line.contains(ownPackage)) continue;
-    if (skipFiles.any(line.contains)) continue;
+    // `line.contains` is torn off into a closure before `any` runs, so the
+    // guard keeps that allocation off the path callers who pass no
+    // `skipFiles` take. Both are allocation savings; neither moves the clock
+    // measurably, since this loop is dominated by the regex below.
+    if (skipFiles.isNotEmpty && skipFiles.any(line.contains)) continue;
 
     final match =
-        RegExp(r'#\d+\s+([^\s]+)\s+\(').firstMatch(line) ??
-        RegExp(r'#\d+\s+([^\s]+)').firstMatch(line);
+        _framedMethod.firstMatch(line) ?? _bareMethod.firstMatch(line);
     final method = match?.group(1);
     if (method != null) return method;
   }

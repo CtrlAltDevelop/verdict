@@ -3,7 +3,10 @@
 [![pub package](https://img.shields.io/pub/v/verdict.svg)](https://pub.dev/packages/verdict)
 [![pub points](https://img.shields.io/pub/points/verdict)](https://pub.dev/packages/verdict/score)
 [![CI](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml)
-[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/CtrlAltDevelop/verdict/blob/main/LICENSE)
+[![license: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/CtrlAltDevelop/verdict/blob/main/LICENSE)
+[![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
+[![demo](https://img.shields.io/badge/demo-live-success)](https://ctrlaltdevelop.github.io/verdict/)
+[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/verdict)](https://github.com/CtrlAltDevelop/verdict/commits)
 
 A sealed `Result` type and a structured `Failure` hierarchy for Dart, so
 fallible calls return a typed verdict instead of throwing across layer
@@ -37,7 +40,7 @@ analyzer points at every site that must now handle it.
 
 ```yaml
 dependencies:
-  verdict: ">=1.2.0 <2.0.0"
+  verdict: ">=2.3.0 <3.0.0"
 ```
 
 Requires Dart 3.12.0 or newer — Flutter 3.44.0 or newer, if you are on
@@ -92,9 +95,25 @@ err.recoverWith((f) => cache.read());                   // Ok(…) or Err(…)
 err.getOrElseWith((f) => f.code ?? -1);                 // fallback from f
 ```
 
+Each of those three has an async counterpart, for when reaching the fallback
+is itself a future — which a cache read usually is:
+
+```dart
+await err.recoverAsync((f) async => await defaults.load());
+await err.recoverWithAsync((f) => cache.read());        // Ok(…) or Err(…)
+await err.mapFailureAsync((f) => localise(f));
+```
+
 `onOk` / `onErr` run a side effect and hand the result straight back, and
 `valueOrThrow` throws a `FailureException` for the rare edge — a test, a
 `main` — where a failure genuinely cannot be handled.
+
+`ensure` fails an `Ok` whose value arrived fine but is not usable, without
+breaking the chain to write an `if`:
+
+```dart
+cart.ensure((c) => c.isNotEmpty, (_) => const CartEmptyFailure());
+```
 
 Several results collapse into one with `Result.collect`, which short-circuits
 on the first failure, and a nested `Result<Result<T>>` collapses with
@@ -107,9 +126,10 @@ Result.collect([Ok(1), Err(failure)]); // Err(failure)
 
 ### Async chaining
 
-Every combinator has an async counterpart (`mapAsync`, `flatMapAsync`), and
-the same names exist on `Future<Result<T>>` — so a pipeline reads forwards
-instead of nesting `await`s:
+Every combinator has an async counterpart (`mapAsync`, `flatMapAsync`,
+`recoverAsync`, `recoverWithAsync`, `mapFailureAsync`), and the same names
+exist on `Future<Result<T>>` — so a pipeline reads forwards instead of
+nesting `await`s:
 
 ```dart
 final name = await repository
@@ -121,6 +141,13 @@ final name = await repository
 ```
 
 The first failure short-circuits the rest of the chain, untouched.
+
+`Result.collectAsync` is the batch counterpart: every future runs
+concurrently, and the values are collected once all of them settle.
+
+```dart
+await Result.collectAsync(ids.map(repository.getUser)); // Result<List<User>>
+```
 
 For operations whose success carries no payload, use `Result<Unit>` and return
 `const Ok(unit)`:
@@ -223,6 +250,20 @@ Future<Result<User>> getUser(String id) =>
 defaults to `DefaultFailureMapper` — fine for a script, but pass your own
 anywhere the caller must tell a timeout apart from an expired session.
 
+`guardWithRetry` retries a flaky call first. Give it a `retryIf` whenever the
+call can also fail in ways no retry will fix — a rejected password, a 404 —
+so those fail immediately instead of sleeping through every attempt:
+
+```dart
+guardWithRetry(
+  () => _api.fetchUser(id),
+  mapper,
+  3,
+  (attempt) => Duration(milliseconds: 200 * attempt),
+  (error) => error is SocketException,
+);
+```
+
 ### failureOrigin
 
 Returns a best-effort name of the call site, for use as `Failure.title`:
@@ -241,6 +282,20 @@ the real origin. Closures are reported as `caller.<anonymous closure>`, so
 call it from a named method when you want a precise label. It parses a stack
 trace, so keep it on error paths only.
 
+## Example
+
+[`example/verdict_example.dart`](example/verdict_example.dart) walks a
+repository through every failure path. It runs in the browser at
+**[ctrlaltdevelop.github.io/verdict](https://ctrlaltdevelop.github.io/verdict/)** —
+the same file, compiled with `dart compile js`, with a button per id so you
+can see which `Failure` each error maps to.
+
+Locally:
+
+```sh
+dart run example/verdict_example.dart
+```
+
 ## With BLoC
 
 [`verdict_bloc`](https://pub.dev/packages/verdict_bloc) applies the same ideas
@@ -256,4 +311,4 @@ importing both needs a prefix. Use this package for pure-Dart layers and
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+AGPL-3.0-only — see [LICENSE](LICENSE).

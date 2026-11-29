@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>verdict — example</title>
+    <meta
+      name="description"
+      content="The verdict example, compiled to JavaScript and run in the browser."
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --fg: #1b1b1f;
+        --dim: #6b6b76;
+        --line: #e3e3e8;
+        --ok: #1a7f37;
+        --err: #b3261e;
+        --accent: #0175c2;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #15151a;
+          --fg: #e9e9ee;
+          --dim: #9a9aa6;
+          --line: #2c2c35;
+          --ok: #4ac26b;
+          --err: #ff7b72;
+          --accent: #4dabf7;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 2.5rem 1rem 4rem;
+        background: var(--bg);
+        color: var(--fg);
+        font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, sans-serif;
+      }
+      main {
+        max-width: 54rem;
+        margin: 0 auto;
+      }
+      h1 {
+        margin: 0 0 0.25rem;
+        font-size: 2rem;
+        letter-spacing: -0.02em;
+      }
+      p.lede {
+        margin: 0 0 2rem;
+        color: var(--dim);
+      }
+      a {
+        color: var(--accent);
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 1.25rem;
+      }
+      button {
+        font: inherit;
+        font-size: 0.9rem;
+        padding: 0.4rem 0.9rem;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--fg);
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      #out {
+        margin: 0;
+        padding: 1.25rem;
+        min-height: 18rem;
+        border: 1px solid var(--line);
+        border-radius: 0.75rem;
+        overflow-x: auto;
+        font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace;
+        white-space: pre-wrap;
+      }
+      #out .ok {
+        color: var(--ok);
+      }
+      #out .err {
+        color: var(--err);
+      }
+      #out .dim {
+        color: var(--dim);
+      }
+      footer {
+        margin-top: 2rem;
+        color: var(--dim);
+        font-size: 0.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>verdict</h1>
+      <p class="lede">
+        <a href="https://github.com/CtrlAltDevelop/verdict/blob/main/example/verdict_example.dart"
+          >example/verdict_example.dart</a
+        >, compiled to JavaScript and run here. Each id takes a different path
+        through the <code>FailureMapper</code>.
+      </p>
+
+      <div class="buttons">
+        <button data-run="example">Run the whole example</button>
+        <button data-run="ada">ada — Ok</button>
+        <button data-run="slow">slow — NetworkFailure</button>
+        <button data-run="gone">gone — ApiFailure</button>
+        <button data-run="stale">stale — AuthFailure</button>
+      </div>
+
+      <pre id="out"></pre>
+
+      <footer>
+        <a href="https://pub.dev/packages/verdict">pub.dev</a> ·
+        <a href="https://github.com/CtrlAltDevelop/verdict">source</a>
+      </footer>
+    </main>
+
+    <script>
+      // The three globals example/web/main.dart binds to. Keeping the DOM on
+      // this side means the Dart file needs no DOM interop of its own.
+      const out = document.getElementById('out');
+
+      window.verdictClear = () => {
+        out.textContent = '';
+      };
+
+      window.verdictLine = (text, kind) => {
+        const span = document.createElement('span');
+        span.className = kind;
+        span.textContent = text + '\n';
+        out.appendChild(span);
+      };
+
+      // Set by main(); the buttons are wired once the program has started.
+      window.verdictOnRun = null;
+
+      document.querySelectorAll('button[data-run]').forEach((button) => {
+        button.addEventListener('click', () => {
+          if (window.verdictOnRun) window.verdictOnRun(button.dataset.run);
+        });
+      });
+    </script>
+    <script defer src="main.dart.js"></script>
+  </body>
+</html>

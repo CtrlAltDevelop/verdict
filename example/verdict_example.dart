@@ -89,7 +89,7 @@ Future<void> main() async {
       case Ok(:final value):
         print('$id -> welcome, ${value.name}');
       case Err(:final failure):
-        print('$id -> ${_describe(failure)}');
+        print('$id -> ${describe(failure)}');
     }
   }
 
@@ -108,7 +108,7 @@ Future<void> main() async {
       .getUser('gone')
       .flatMapAsync((user) => repository.getGreeting(user.name))
       .map((line) => line.toUpperCase())
-      .onErr((failure) => print('chain failed: ${_describe(failure)}'))
+      .onErr((failure) => print('chain failed: ${describe(failure)}'))
       .getOrElse('(no greeting)');
   print('greeting: $greeting');
 
@@ -122,7 +122,7 @@ Future<void> main() async {
 
 /// Presentation picks copy from the failure *type*, never from
 /// [Failure.title] — that field is a diagnostic origin, not display text.
-String _describe(Failure failure) => switch (failure) {
+String describe(Failure failure) => switch (failure) {
   ApiFailure(:final message, :final code) => 'server said $code: $message',
   NetworkFailure() => 'Check your connection and try again.',
   AuthFailure() => 'Please sign in again.',

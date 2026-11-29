@@ -48,6 +48,21 @@ sealed class Result<T> {
     return Ok<List<T>>(values);
   }
 
+  /// Awaits every future in [results] concurrently, then [collect]s them.
+  ///
+  /// All the futures run at once, so this is the batch counterpart to
+  /// chaining with [flatMapAsync] — which runs them one after another:
+  ///
+  /// ```dart
+  /// await Result.collectAsync(ids.map(repository.getUser)); // Result<List<User>>
+  /// ```
+  ///
+  /// Every future is awaited before the first [Err] is returned, so no call
+  /// is left running after this returns.
+  static Future<Result<List<T>>> collectAsync<T>(
+    Iterable<Future<Result<T>>> results,
+  ) async => collect(await Future.wait(results));
+
   /// Collects every [Failure] in [results], instead of stopping at the first
   /// one like [collect] does.
   ///
@@ -92,17 +107,30 @@ sealed class Result<T> {
   };
 
   /// The three-result counterpart to [zip].
+  ///
+  /// Matched in one go rather than as `zip(zip(a, b), c)`, which built two
+  /// throwaway results, a throwaway record and a closure to unpack them.
   static Result<(A, B, C)> zip3<A, B, C>(
     Result<A> a,
     Result<B> b,
     Result<C> c,
-  ) => zip(zip(a, b), c).map((pair) => (pair.$1.$1, pair.$1.$2, pair.$2));
+  ) => switch ((a, b, c)) {
+    (
+      Ok(value: final valueA),
+      Ok(value: final valueB),
+      Ok(value: final valueC),
+    ) =>
+      Ok((valueA, valueB, valueC)),
+    (Err(:final failure), _, _) => Err<(A, B, C)>(failure),
+    (_, Err(:final failure), _) => Err<(A, B, C)>(failure),
+    (_, _, Err(:final failure)) => Err<(A, B, C)>(failure),
+  };
 
   /// Whether this is an [Ok].
-  bool get isOk => this is Ok<T>;
+  bool get isOk;
 
   /// Whether this is an [Err].
-  bool get isErr => this is Err<T>;
+  bool get isErr;
 
   /// The value when this is an [Ok], or `null` when it is an [Err].
   ///
@@ -196,6 +224,24 @@ sealed class Result<T> {
     Err(:final failure) => Err<R>(failure),
   };
 
+  /// Fails an [Ok] whose value does not satisfy [predicate], passing an
+  /// [Err] through untouched.
+  ///
+  /// For a value that arrived successfully but is not usable — an empty cart,
+  /// a negative balance — without breaking the chain to write an `if`:
+  ///
+  /// ```dart
+  /// (await getCart())
+  ///     .ensure((cart) => cart.isNotEmpty, (_) => const CartEmptyFailure());
+  /// ```
+  Result<T> ensure(
+    bool Function(T value) predicate,
+    Failure Function(T value) onUnsatisfied,
+  ) => switch (this) {
+    Ok(:final value) => predicate(value) ? this : Err<T>(onUnsatisfied(value)),
+    Err() => this,
+  };
+
   /// Applies [transform] to the failure of an [Err], passing an [Ok] through
   /// untouched.
   ///
@@ -225,6 +271,46 @@ sealed class Result<T> {
         Ok() => this,
         Err(:final failure) => transform(failure),
       };
+
+  /// The asynchronous counterpart to [recover].
+  ///
+  /// [transform] runs only on an [Err], so an [Ok] costs nothing beyond the
+  /// future this returns.
+  Future<Result<T>> recoverAsync(
+    Future<T> Function(Failure failure) transform,
+  ) async => switch (this) {
+    Ok() => this,
+    Err(:final failure) => Ok<T>(await transform(failure)),
+  };
+
+  /// The asynchronous counterpart to [recoverWith] — the fallback that may
+  /// itself fail, when reaching it is asynchronous.
+  ///
+  /// This is the usual shape of a cache fallback, since reading the cache is
+  /// a future and may come back empty:
+  ///
+  /// ```dart
+  /// final user = await api
+  ///     .getUser(id)
+  ///     .recoverWithAsync((_) => cache.getUser(id));
+  /// ```
+  Future<Result<T>> recoverWithAsync(
+    Future<Result<T>> Function(Failure failure) transform,
+  ) async => switch (this) {
+    Ok() => this,
+    Err(:final failure) => await transform(failure),
+  };
+
+  /// The asynchronous counterpart to [mapFailure].
+  ///
+  /// For a re-label that has to go and look something up first — resolving a
+  /// server error code into a localised message, say.
+  Future<Result<T>> mapFailureAsync(
+    Future<Failure> Function(Failure failure) transform,
+  ) async => switch (this) {
+    Ok() => this,
+    Err(:final failure) => Err<T>(await transform(failure)),
+  };
 
   /// Runs [action] when this is an [Ok] and returns this result unchanged.
   ///
@@ -262,6 +348,12 @@ final class Ok<T> extends Result<T> {
   final T value;
 
   @override
+  bool get isOk => true;
+
+  @override
+  bool get isErr => false;
+
+  @override
   String toString() => 'Ok($value)';
 
   @override
@@ -279,6 +371,12 @@ final class Err<T> extends Result<T> {
 
   /// What went wrong.
   final Failure failure;
+
+  @override
+  bool get isOk => false;
+
+  @override
+  bool get isErr => true;
 
   @override
   String toString() => 'Err($failure)';
@@ -328,21 +426,27 @@ extension NestedResult<T> on Result<Result<T>> {
 /// ```
 extension FutureResult<T> on Future<Result<T>> {
   /// Awaits this result, then applies [Result.map].
-  Future<Result<R>> map<R>(R Function(T value) transform) async =>
-      (await this).map(transform);
+  Future<Result<R>> map<R>(R Function(T value) transform) =>
+      then((result) => result.map(transform));
 
   /// Awaits this result, then applies [Result.mapAsync].
-  Future<Result<R>> mapAsync<R>(Future<R> Function(T value) transform) async =>
-      (await this).mapAsync(transform);
+  Future<Result<R>> mapAsync<R>(Future<R> Function(T value) transform) =>
+      then((result) => result.mapAsync(transform));
 
   /// Awaits this result, then applies [Result.flatMap].
-  Future<Result<R>> flatMap<R>(Result<R> Function(T value) transform) async =>
-      (await this).flatMap(transform);
+  Future<Result<R>> flatMap<R>(Result<R> Function(T value) transform) =>
+      then((result) => result.flatMap(transform));
 
   /// Awaits this result, then applies [Result.flatMapAsync].
   Future<Result<R>> flatMapAsync<R>(
     Future<Result<R>> Function(T value) transform,
-  ) async => (await this).flatMapAsync(transform);
+  ) => then((result) => result.flatMapAsync(transform));
+
+  /// Awaits this result, then applies [Result.ensure].
+  Future<Result<T>> ensure(
+    bool Function(T value) predicate,
+    Failure Function(T value) onUnsatisfied,
+  ) => then((result) => result.ensure(predicate, onUnsatisfied));
 
   /// Awaits this result, then applies [Result.mapFailure].
   Future<Result<T>> mapFailure(Failure Function(Failure failure) transform) =>
@@ -356,6 +460,21 @@ extension FutureResult<T> on Future<Result<T>> {
   Future<Result<T>> recoverWith(
     Result<T> Function(Failure failure) transform,
   ) => then((result) => result.recoverWith(transform));
+
+  /// Awaits this result, then applies [Result.recoverAsync].
+  Future<Result<T>> recoverAsync(
+    Future<T> Function(Failure failure) transform,
+  ) => then((result) => result.recoverAsync(transform));
+
+  /// Awaits this result, then applies [Result.recoverWithAsync].
+  Future<Result<T>> recoverWithAsync(
+    Future<Result<T>> Function(Failure failure) transform,
+  ) => then((result) => result.recoverWithAsync(transform));
+
+  /// Awaits this result, then applies [Result.mapFailureAsync].
+  Future<Result<T>> mapFailureAsync(
+    Future<Failure> Function(Failure failure) transform,
+  ) => then((result) => result.mapFailureAsync(transform));
 
   /// Awaits this result, then applies [Result.onOk].
   Future<Result<T>> onOk(void Function(T value) action) =>
@@ -378,6 +497,19 @@ extension FutureResult<T> on Future<Result<T>> {
   /// Awaits this result, then applies [Result.getOrElseWith].
   Future<T> getOrElseWith(T Function(Failure failure) fallback) =>
       then((result) => result.getOrElseWith(fallback));
+
+  /// Awaits this result, then applies [Result.tap].
+  Future<Result<T>> tap(void Function(Result<T> result) action) =>
+      then((result) => result.tap(action));
+
+  /// Awaits this result, then reads [Result.valueOrThrow].
+  Future<T> get valueOrThrow => then((result) => result.valueOrThrow);
+
+  /// Awaits this result, then reads [Result.isOk].
+  Future<bool> get isOk => then((result) => result.isOk);
+
+  /// Awaits this result, then reads [Result.isErr].
+  Future<bool> get isErr => then((result) => result.isErr);
 
   /// Awaits this result, then reads [Result.valueOrNull].
   Future<T?> get valueOrNull => then((result) => result.valueOrNull);

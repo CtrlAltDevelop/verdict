@@ -1,3 +1,43 @@
+## 2.3.0
+
+**Relicensed from MIT to AGPL-3.0-only.** The API is unchanged, but the terms
+are not: upgrading into this version moves a project from a permissive licence
+to a copyleft one. Staying on 2.2.1 keeps the MIT terms.
+
+- Added `Result.ensure`, failing an `Ok` whose value does not satisfy a
+  predicate — for a value that arrived successfully but is not usable.
+- Added `Result.collectAsync`, awaiting a batch of `Future<Result<T>>`
+  concurrently and collecting them, where chaining `flatMapAsync` would run
+  them one after another.
+- Added a `retryIf` predicate to `guardWithRetry`, so errors no retry will
+  fix fail on the first attempt instead of sleeping through every one.
+- Filled the gaps in the `Future<Result<T>>` extension: `ensure`, `tap`,
+  `valueOrThrow`, `isOk` and `isErr` now exist there too.
+- Added `recoverAsync`, `recoverWithAsync` and `mapFailureAsync`, on both
+  `Result<T>` and `Future<Result<T>>`. The failure-side combinators were the
+  only ones with no async counterpart, yet the fallback they exist for — a
+  cache read, a reload, a lookup to localise a message — is usually a future.
+- Fixed `DefaultFailureMapper` mangling the message of every named exception
+  in `dart:core`. It stripped `'Exception: '` with `replaceFirst`, which
+  matches anywhere in the string, so `FormatException: bad input` came out as
+  `Formatbad input`. The prefix is now anchored at the start and covers the
+  class name, so `FormatException('bad input')` yields `bad input` — the same
+  treatment `Exception('boom')` already got.
+- Performance: `Result.zip3` matches all three results in one switch instead
+  of nesting `zip(zip(a, b), c)` and unpacking it through a closure, which
+  built two throwaway results and a throwaway record on every call. Measured
+  ~30% faster when every result is an `Ok`, ~59% when the first is an `Err`.
+- Performance: `failureOrigin` no longer rebuilds its regular expressions on
+  every call, and walks the stack trace line by line instead of splitting the
+  whole thing into a list to read one frame from it.
+- Performance: the `Future<Result<T>>` combinators are now `then`-based
+  rather than `async`, dropping an async body per link in a chain, and
+  `isOk` / `isErr` are constants on `Ok` and `Err` instead of type tests.
+- The example now runs in the browser: `example/web` compiles
+  `example/verdict_example.dart` with `dart compile js`, and a `Pages`
+  workflow deploys it to ctrlaltdevelop.github.io/verdict. The published
+  package is untouched by it — no new pubspec, dependency or Flutter.
+
 ## 2.2.1
 
 - No change to the public API. `lib/src/result.dart` and two test files
