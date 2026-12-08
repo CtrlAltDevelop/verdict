@@ -3,7 +3,7 @@
 [![pub package](https://img.shields.io/pub/v/verdict.svg)](https://pub.dev/packages/verdict)
 [![pub points](https://img.shields.io/pub/points/verdict)](https://pub.dev/packages/verdict/score)
 [![CI](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml)
-[![license: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/CtrlAltDevelop/verdict/blob/main/LICENSE)
+[![license: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/CtrlAltDevelop/verdict/blob/main/LICENSE)
 [![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![demo](https://img.shields.io/badge/demo-live-success)](https://ctrlaltdevelop.github.io/verdict/)
 [![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/verdict)](https://github.com/CtrlAltDevelop/verdict/commits)
@@ -314,4 +314,4 @@ importing both needs a prefix. Use this package for pure-Dart layers and
 
 ## License
 
-AGPL-3.0-only — see [LICENSE](LICENSE).
+BSD-3-Clause — see [LICENSE](LICENSE).
