@@ -178,6 +178,29 @@ await Result.guard(() async => api.fetch(), mapper); // same as guard()
 Result.unit; // const Ok(unit), no allocation
 ```
 
+### Timeouts, racing and nullables
+
+```dart
+// Give up after a duration: Err(NetworkFailure) by default.
+await repo.getUser(id).withTimeout(const Duration(seconds: 5));
+
+// First Ok wins; if all fail, the last failure is returned.
+await Result.firstOk([mirrorA.get(id), mirrorB.get(id)]);
+
+// Null becomes a typed failure.
+Result.fromNullable(cache[id], () => notFound);
+```
+
+### Streams and JSON
+
+```dart
+stream.oks;            // Stream<T> of success values
+stream.failures;       // Stream<Failure>
+await stream.collect(); // Result<List<T>>, stops at the first Err
+
+Failure.fromJson(jsonDecode(body) as Map<String, Object?>); // inverse of toJson
+```
+
 ## Failure
 
 Five variants, chosen so the UI can pick a different response for each:
