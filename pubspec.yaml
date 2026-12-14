@@ -2,7 +2,7 @@ name: verdict
 description: >-
   A sealed Result type and a structured Failure hierarchy for Dart, so calls
   return a typed verdict instead of throwing across layer boundaries.
-version: 2.3.2
+version: 2.4.0
 homepage: https://ctrlaltdevelop.github.io/verdict/
 repository: https://github.com/CtrlAltDevelop/verdict
 documentation: https://pub.dev/documentation/verdict/latest/
