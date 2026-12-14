@@ -162,6 +162,22 @@ Future<Result<Unit>> logout() => guard(() async {
 }, mapper);
 ```
 
+### More combinators
+
+```dart
+Result.zipWith(getA(), getB(), (a, b) => a + b); // first failure wins
+Result.zip4(a, b, c, d);                          // Result<(A, B, C, D)>
+result.mapBoth(onOk: (v) => '$v', onErr: (f) => f);
+result.mapError((f) => wrap(f));                  // alias of mapFailure
+
+// Re-run a call that returns Err (guardWithRetry retries thrown errors).
+await Result.retry(() => repo.getUser(id),
+    maxAttempts: 3, retryIf: (f) => f is NetworkFailure);
+
+await Result.guard(() async => api.fetch(), mapper); // same as guard()
+Result.unit; // const Ok(unit), no allocation
+```
+
 ## Failure
 
 Five variants, chosen so the UI can pick a different response for each:
@@ -239,6 +255,13 @@ const mapper = CompositeFailureMapper(
 `CompositeFailureMapper` tries each mapper in order and uses the first that
 does not return `null`; `DefaultFailureMapper` is a catch-all that surfaces an
 `Exception`'s message as an `UnknownFailure`.
+
+### HTTP statuses and timeouts
+
+`failureForHttpStatus(status)` maps a status code to a failure (401/403 to
+`AuthFailure`, 408/504 to `NetworkFailure`, everything else to `ApiFailure`),
+and `TimeoutFailureMapper` turns a `TimeoutException` into a `NetworkFailure`;
+add it to a `CompositeFailureMapper` like any other chained mapper.
 
 ### guard
 
