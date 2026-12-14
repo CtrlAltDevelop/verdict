@@ -1,4 +1,4 @@
-import 'dart:async' show TimeoutException;
+import 'dart:async' show Completer, TimeoutException;
 
 import 'failure.dart';
 import 'failure_mapper.dart' as mapping;
@@ -216,6 +216,35 @@ sealed class Result<T> {
     T? value,
     Failure Function() onNull,
   ) => value == null ? Err<T>(onNull()) : Ok<T>(value);
+
+  /// Races [attempts], resolving with the first [Ok] to complete.
+  ///
+  /// Failures are skipped while another attempt may still succeed; if every
+  /// attempt fails, the last failure to arrive is returned, and an empty
+  /// list gives an [UnknownFailure]. Slower attempts are not cancelled.
+  static Future<Result<T>> firstOk<T>(Iterable<Future<Result<T>>> attempts) {
+    final futures = attempts.toList();
+    if (futures.isEmpty) {
+      return Future.value(
+        Err<T>(
+          const UnknownFailure(
+            title: 'firstOk',
+            message: 'No attempts were supplied.',
+          ),
+        ),
+      );
+    }
+    final done = Completer<Result<T>>();
+    var pending = futures.length;
+    for (final attempt in futures) {
+      attempt.then((result) {
+        pending--;
+        if (done.isCompleted) return;
+        if (result.isOk || pending == 0) done.complete(result);
+      }, onError: done.completeError);
+    }
+    return done.future;
+  }
 
   /// Whether this is an [Ok].
   bool get isOk;
