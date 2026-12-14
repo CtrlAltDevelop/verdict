@@ -1,3 +1,5 @@
+import 'dart:async' show TimeoutException;
+
 import 'failure.dart';
 import 'failure_mapper.dart' as mapping;
 
@@ -600,6 +602,29 @@ extension FutureResult<T> on Future<Result<T>> {
   /// Awaits this result, then applies [Result.getOrElseWith].
   Future<T> getOrElseWith(T Function(Failure failure) fallback) =>
       then((result) => result.getOrElseWith(fallback));
+
+  /// Awaits this result, but gives up after [duration].
+  ///
+  /// On expiry the future completes with an [Err] from [onTimeout], or a
+  /// [NetworkFailure] wrapping the [TimeoutException] by default. The
+  /// underlying call is not cancelled; its late result is discarded.
+  Future<Result<T>> withTimeout(
+    Duration duration, {
+    Failure Function()? onTimeout,
+  }) => timeout(
+    duration,
+    onTimeout: () {
+      final error = TimeoutException('Timed out after $duration', duration);
+      return Err<T>(
+        onTimeout?.call() ??
+            NetworkFailure(
+              title: 'withTimeout',
+              message: error.message!,
+              cause: error,
+            ),
+      );
+    },
+  );
 
   /// Awaits this result, then applies [Result.tap].
   Future<Result<T>> tap(void Function(Result<T> result) action) =>
