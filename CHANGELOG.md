@@ -1,3 +1,14 @@
+## 2.5.0
+
+- Added `Failure.fromJson`, the inverse of `toJson`; an unknown `type` yields
+  an `UnknownFailure`. `cause` and `stackTrace` are not serialised.
+- Added `Result.fromNullable`, turning a null into a lazily built `Err`.
+- Added `Future<Result<T>>.withTimeout`, yielding a `NetworkFailure` (or your
+  own failure) when the call is too slow.
+- Added `Result.firstOk`, racing result futures for the first `Ok`.
+- Added `Stream<Result<T>>` helpers `oks`, `failures` and `collect`.
+- Backward compatible: no existing API changed.
+
 ## 2.4.0
 
 - Added `Result.zipWith` and `Result.zip4`, combining results without an
