@@ -1,5 +1,8 @@
 # verdict
 
+**▶ [Live demo](https://ctrlaltdevelop.github.io/verdict/)** — a `switch` over `Result`, running in your browser, with
+a button per failure path.
+
 [![pub package](https://img.shields.io/pub/v/verdict.svg)](https://pub.dev/packages/verdict)
 [![pub points](https://img.shields.io/pub/points/verdict)](https://pub.dev/packages/verdict/score)
 [![CI](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml)
@@ -27,9 +30,6 @@ switch (await getUser('ada')) {
     log(failure.message);
 }
 ```
-
-**[Try it in the browser →](https://ctrlaltdevelop.github.io/verdict/)** — that
-same example, running, with a button per failure path.
 
 ## Why
 
