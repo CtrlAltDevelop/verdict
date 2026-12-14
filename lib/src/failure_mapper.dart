@@ -1,3 +1,5 @@
+import 'dart:async' show TimeoutException;
+
 import 'failure.dart';
 import 'result.dart';
 
@@ -236,4 +238,63 @@ String failureOrigin({
     if (method != null) return method;
   }
   return 'Unknown Location';
+}
+
+/// Maps an HTTP [status] code to a [Failure].
+///
+/// 401 and 403 become [AuthFailure]; 408 and 504 (the request or the gateway
+/// timed out) become [NetworkFailure]; everything else, including 429 and
+/// the 5xx family, becomes [ApiFailure]. [code] is always [status].
+Failure failureForHttpStatus(
+  int status, {
+  String title = 'HTTP',
+  String? message,
+  String? referenceId,
+  Object? cause,
+  StackTrace? stackTrace,
+}) {
+  switch (status) {
+    case 401 || 403:
+      return AuthFailure(
+        title: title,
+        message: message ?? 'Not authorised.',
+        cause: cause,
+        stackTrace: stackTrace,
+      );
+    case 408 || 504:
+      return NetworkFailure(
+        title: title,
+        message: message ?? 'The request timed out.',
+        code: status,
+        cause: cause,
+        stackTrace: stackTrace,
+      );
+    default:
+      return ApiFailure(
+        title: title,
+        message: message ?? 'The server responded with $status.',
+        code: status,
+        referenceId: referenceId,
+        cause: cause,
+        stackTrace: stackTrace,
+      );
+  }
+}
+
+/// Maps a `dart:async` [TimeoutException] to a [NetworkFailure], declining
+/// anything else. Web-safe, so it needs no `dart:io`.
+class TimeoutFailureMapper implements ChainedFailureMapper {
+  /// Creates the mapper.
+  const TimeoutFailureMapper();
+
+  @override
+  Failure? tryMap(Object error, [StackTrace? stackTrace]) {
+    if (error is! TimeoutException) return null;
+    return NetworkFailure(
+      title: failureOrigin(stackTrace: stackTrace),
+      message: error.message ?? 'The operation timed out.',
+      cause: error,
+      stackTrace: stackTrace,
+    );
+  }
 }

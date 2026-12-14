@@ -1,4 +1,5 @@
 import 'failure.dart';
+import 'failure_mapper.dart' as mapping;
 
 /// The outcome of an operation that can fail: either an [Ok] carrying a
 /// value, or an [Err] carrying a [Failure].
@@ -125,6 +126,85 @@ sealed class Result<T> {
     (_, Err(:final failure), _) => Err<(A, B, C)>(failure),
     (_, _, Err(:final failure)) => Err<(A, B, C)>(failure),
   };
+
+  /// A shared `Ok(unit)`, so a success with no payload allocates nothing.
+  static const Result<Unit> unit = Ok<Unit>(Unit());
+
+  /// Combines two results with [combine]; on failure, [a]'s failure wins.
+  ///
+  /// Like [zip], but without building the intermediate record.
+  static Result<R> zipWith<A, B, R>(
+    Result<A> a,
+    Result<B> b,
+    R Function(A a, B b) combine,
+  ) => switch ((a, b)) {
+    (Ok(value: final valueA), Ok(value: final valueB)) => Ok<R>(
+      combine(valueA, valueB),
+    ),
+    (Err(:final failure), _) => Err<R>(failure),
+    (_, Err(:final failure)) => Err<R>(failure),
+  };
+
+  /// The four-result counterpart to [zip3]; the first failure wins.
+  static Result<(A, B, C, D)> zip4<A, B, C, D>(
+    Result<A> a,
+    Result<B> b,
+    Result<C> c,
+    Result<D> d,
+  ) => switch ((a, b, c, d)) {
+    (
+      Ok(value: final valueA),
+      Ok(value: final valueB),
+      Ok(value: final valueC),
+      Ok(value: final valueD),
+    ) =>
+      Ok((valueA, valueB, valueC, valueD)),
+    (Err(:final failure), _, _, _) => Err<(A, B, C, D)>(failure),
+    (_, Err(:final failure), _, _) => Err<(A, B, C, D)>(failure),
+    (_, _, Err(:final failure), _) => Err<(A, B, C, D)>(failure),
+    (_, _, _, Err(:final failure)) => Err<(A, B, C, D)>(failure),
+  };
+
+  /// Runs [body] again while it returns an [Err], up to [maxAttempts] times,
+  /// and returns the last result.
+  ///
+  /// Unlike `guardWithRetry`, this retries failures a call *returned*, not
+  /// exceptions it threw. [retryIf] sees the [Failure] and decides whether
+  /// another attempt is worthwhile; [delayBetweenAttempts] runs between
+  /// attempts only.
+  static Future<Result<T>> retry<T>(
+    Future<Result<T>> Function() body, {
+    int maxAttempts = 3,
+    Duration Function(int attempt)? delayBetweenAttempts,
+    bool Function(Failure failure)? retryIf,
+  }) async {
+    assert(maxAttempts >= 1, 'maxAttempts must be at least 1');
+    for (var attempt = 1; ; attempt++) {
+      final result = await body();
+      if (result case Err(:final failure)) {
+        if (attempt >= maxAttempts || !(retryIf?.call(failure) ?? true)) {
+          return result;
+        }
+        if (delayBetweenAttempts != null) {
+          await Future<void>.delayed(delayBetweenAttempts(attempt));
+        }
+      } else {
+        return result;
+      }
+    }
+  }
+
+  /// Runs async [body], converting a throw into an [Err]. See `guard`.
+  static Future<Result<T>> guard<T>(
+    Future<T> Function() body, [
+    mapping.FailureMapper mapper = const mapping.DefaultFailureMapper(),
+  ]) => mapping.guard(body, mapper);
+
+  /// Runs [body], converting a throw into an [Err]. See `guardSync`.
+  static Result<T> guardSync<T>(
+    T Function() body, [
+    mapping.FailureMapper mapper = const mapping.DefaultFailureMapper(),
+  ]) => mapping.guardSync(body, mapper);
 
   /// Whether this is an [Ok].
   bool get isOk;
@@ -311,6 +391,20 @@ sealed class Result<T> {
     Ok() => this,
     Err(:final failure) => Err<T>(await transform(failure)),
   };
+
+  /// Transforms the value of an [Ok] with [onOk] or the failure of an [Err]
+  /// with [onErr], staying a [Result] either way.
+  Result<R> mapBoth<R>({
+    required R Function(T value) onOk,
+    required Failure Function(Failure failure) onErr,
+  }) => switch (this) {
+    Ok(:final value) => Ok<R>(onOk(value)),
+    Err(:final failure) => Err<R>(onErr(failure)),
+  };
+
+  /// An alias for [mapFailure].
+  Result<T> mapError(Failure Function(Failure failure) transform) =>
+      mapFailure(transform);
 
   /// Runs [action] when this is an [Ok] and returns this result unchanged.
   ///
