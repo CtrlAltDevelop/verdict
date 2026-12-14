@@ -1,5 +1,8 @@
 # verdict
 
+**▶ [Live demo](https://ctrlaltdevelop.github.io/verdict/)** — a `switch` over `Result`, running in your browser, with
+a button per failure path.
+
 [![pub package](https://img.shields.io/pub/v/verdict.svg)](https://pub.dev/packages/verdict)
 [![pub points](https://img.shields.io/pub/points/verdict)](https://pub.dev/packages/verdict/score)
 [![CI](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml)
@@ -27,9 +30,6 @@ switch (await getUser('ada')) {
     log(failure.message);
 }
 ```
-
-**[Try it in the browser →](https://ctrlaltdevelop.github.io/verdict/)** — that
-same example, running, with a button per failure path.
 
 ## Why
 
@@ -162,6 +162,45 @@ Future<Result<Unit>> logout() => guard(() async {
 }, mapper);
 ```
 
+### More combinators
+
+```dart
+Result.zipWith(getA(), getB(), (a, b) => a + b); // first failure wins
+Result.zip4(a, b, c, d);                          // Result<(A, B, C, D)>
+result.mapBoth(onOk: (v) => '$v', onErr: (f) => f);
+result.mapError((f) => wrap(f));                  // alias of mapFailure
+
+// Re-run a call that returns Err (guardWithRetry retries thrown errors).
+await Result.retry(() => repo.getUser(id),
+    maxAttempts: 3, retryIf: (f) => f is NetworkFailure);
+
+await Result.guard(() async => api.fetch(), mapper); // same as guard()
+Result.unit; // const Ok(unit), no allocation
+```
+
+### Timeouts, racing and nullables
+
+```dart
+// Give up after a duration: Err(NetworkFailure) by default.
+await repo.getUser(id).withTimeout(const Duration(seconds: 5));
+
+// First Ok wins; if all fail, the last failure is returned.
+await Result.firstOk([mirrorA.get(id), mirrorB.get(id)]);
+
+// Null becomes a typed failure.
+Result.fromNullable(cache[id], () => notFound);
+```
+
+### Streams and JSON
+
+```dart
+stream.oks;            // Stream<T> of success values
+stream.failures;       // Stream<Failure>
+await stream.collect(); // Result<List<T>>, stops at the first Err
+
+Failure.fromJson(jsonDecode(body) as Map<String, Object?>); // inverse of toJson
+```
+
 ## Failure
 
 Five variants, chosen so the UI can pick a different response for each:
@@ -239,6 +278,13 @@ const mapper = CompositeFailureMapper(
 `CompositeFailureMapper` tries each mapper in order and uses the first that
 does not return `null`; `DefaultFailureMapper` is a catch-all that surfaces an
 `Exception`'s message as an `UnknownFailure`.
+
+### HTTP statuses and timeouts
+
+`failureForHttpStatus(status)` maps a status code to a failure (401/403 to
+`AuthFailure`, 408/504 to `NetworkFailure`, everything else to `ApiFailure`),
+and `TimeoutFailureMapper` turns a `TimeoutException` into a `NetworkFailure`;
+add it to a `CompositeFailureMapper` like any other chained mapper.
 
 ### guard
 

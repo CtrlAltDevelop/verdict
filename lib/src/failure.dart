@@ -87,6 +87,35 @@ sealed class Failure extends Equatable {
 
   /// Alias for [toMap], for callers that pass this straight to `jsonEncode`.
   Map<String, Object?> toJson() => toMap();
+
+  /// Rebuilds a failure from the map [toJson] produced.
+  ///
+  /// The `type` entry picks the variant; an unrecognised or missing one
+  /// yields an [UnknownFailure]. [code] and [referenceId] are kept only on
+  /// the variants that carry them. [cause] and [stackTrace] are never
+  /// serialised, so they are absent on the result.
+  factory Failure.fromJson(Map<String, Object?> json) {
+    final title = json['title'] as String? ?? '';
+    final message = json['message'] as String? ?? '';
+    final code = json['code'] as int?;
+    final referenceId = json['referenceId'] as String?;
+    return switch (json['type']) {
+      'ApiFailure' => ApiFailure(
+        title: title,
+        message: message,
+        code: code,
+        referenceId: referenceId,
+      ),
+      'NetworkFailure' => NetworkFailure(
+        title: title,
+        message: message,
+        code: code,
+      ),
+      'AuthFailure' => AuthFailure(title: title, message: message),
+      'CancelledFailure' => CancelledFailure(title: title, message: message),
+      _ => UnknownFailure(title: title, message: message),
+    };
+  }
 }
 
 /// The server was reached and answered, but reported the operation failed.

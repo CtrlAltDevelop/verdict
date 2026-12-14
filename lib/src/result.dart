@@ -1,4 +1,7 @@
+import 'dart:async' show Completer, TimeoutException;
+
 import 'failure.dart';
+import 'failure_mapper.dart' as mapping;
 
 /// The outcome of an operation that can fail: either an [Ok] carrying a
 /// value, or an [Err] carrying a [Failure].
@@ -125,6 +128,123 @@ sealed class Result<T> {
     (_, Err(:final failure), _) => Err<(A, B, C)>(failure),
     (_, _, Err(:final failure)) => Err<(A, B, C)>(failure),
   };
+
+  /// A shared `Ok(unit)`, so a success with no payload allocates nothing.
+  static const Result<Unit> unit = Ok<Unit>(Unit());
+
+  /// Combines two results with [combine]; on failure, [a]'s failure wins.
+  ///
+  /// Like [zip], but without building the intermediate record.
+  static Result<R> zipWith<A, B, R>(
+    Result<A> a,
+    Result<B> b,
+    R Function(A a, B b) combine,
+  ) => switch ((a, b)) {
+    (Ok(value: final valueA), Ok(value: final valueB)) => Ok<R>(
+      combine(valueA, valueB),
+    ),
+    (Err(:final failure), _) => Err<R>(failure),
+    (_, Err(:final failure)) => Err<R>(failure),
+  };
+
+  /// The four-result counterpart to [zip3]; the first failure wins.
+  static Result<(A, B, C, D)> zip4<A, B, C, D>(
+    Result<A> a,
+    Result<B> b,
+    Result<C> c,
+    Result<D> d,
+  ) => switch ((a, b, c, d)) {
+    (
+      Ok(value: final valueA),
+      Ok(value: final valueB),
+      Ok(value: final valueC),
+      Ok(value: final valueD),
+    ) =>
+      Ok((valueA, valueB, valueC, valueD)),
+    (Err(:final failure), _, _, _) => Err<(A, B, C, D)>(failure),
+    (_, Err(:final failure), _, _) => Err<(A, B, C, D)>(failure),
+    (_, _, Err(:final failure), _) => Err<(A, B, C, D)>(failure),
+    (_, _, _, Err(:final failure)) => Err<(A, B, C, D)>(failure),
+  };
+
+  /// Runs [body] again while it returns an [Err], up to [maxAttempts] times,
+  /// and returns the last result.
+  ///
+  /// Unlike `guardWithRetry`, this retries failures a call *returned*, not
+  /// exceptions it threw. [retryIf] sees the [Failure] and decides whether
+  /// another attempt is worthwhile; [delayBetweenAttempts] runs between
+  /// attempts only.
+  static Future<Result<T>> retry<T>(
+    Future<Result<T>> Function() body, {
+    int maxAttempts = 3,
+    Duration Function(int attempt)? delayBetweenAttempts,
+    bool Function(Failure failure)? retryIf,
+  }) async {
+    assert(maxAttempts >= 1, 'maxAttempts must be at least 1');
+    for (var attempt = 1; ; attempt++) {
+      final result = await body();
+      if (result case Err(:final failure)) {
+        if (attempt >= maxAttempts || !(retryIf?.call(failure) ?? true)) {
+          return result;
+        }
+        if (delayBetweenAttempts != null) {
+          await Future<void>.delayed(delayBetweenAttempts(attempt));
+        }
+      } else {
+        return result;
+      }
+    }
+  }
+
+  /// Runs async [body], converting a throw into an [Err]. See `guard`.
+  static Future<Result<T>> guard<T>(
+    Future<T> Function() body, [
+    mapping.FailureMapper mapper = const mapping.DefaultFailureMapper(),
+  ]) => mapping.guard(body, mapper);
+
+  /// Runs [body], converting a throw into an [Err]. See `guardSync`.
+  static Result<T> guardSync<T>(
+    T Function() body, [
+    mapping.FailureMapper mapper = const mapping.DefaultFailureMapper(),
+  ]) => mapping.guardSync(body, mapper);
+
+  /// [Ok] of [value], or an [Err] from [onNull] when it is null.
+  ///
+  /// [onNull] runs only for null, so building the failure costs nothing on
+  /// the happy path.
+  static Result<T> fromNullable<T extends Object>(
+    T? value,
+    Failure Function() onNull,
+  ) => value == null ? Err<T>(onNull()) : Ok<T>(value);
+
+  /// Races [attempts], resolving with the first [Ok] to complete.
+  ///
+  /// Failures are skipped while another attempt may still succeed; if every
+  /// attempt fails, the last failure to arrive is returned, and an empty
+  /// list gives an [UnknownFailure]. Slower attempts are not cancelled.
+  static Future<Result<T>> firstOk<T>(Iterable<Future<Result<T>>> attempts) {
+    final futures = attempts.toList();
+    if (futures.isEmpty) {
+      return Future.value(
+        Err<T>(
+          const UnknownFailure(
+            title: 'firstOk',
+            message: 'No attempts were supplied.',
+          ),
+        ),
+      );
+    }
+    final done = Completer<Result<T>>();
+    var pending = futures.length;
+    for (final attempt in futures) {
+      attempt.then((result) {
+        pending--;
+        if (done.isCompleted) return;
+        if (result.isOk || pending == 0) done.complete(result);
+      }, onError: done.completeError);
+    }
+    return done.future;
+  }
 
   /// Whether this is an [Ok].
   bool get isOk;
@@ -312,6 +432,20 @@ sealed class Result<T> {
     Err(:final failure) => Err<T>(await transform(failure)),
   };
 
+  /// Transforms the value of an [Ok] with [onOk] or the failure of an [Err]
+  /// with [onErr], staying a [Result] either way.
+  Result<R> mapBoth<R>({
+    required R Function(T value) onOk,
+    required Failure Function(Failure failure) onErr,
+  }) => switch (this) {
+    Ok(:final value) => Ok<R>(onOk(value)),
+    Err(:final failure) => Err<R>(onErr(failure)),
+  };
+
+  /// An alias for [mapFailure].
+  Result<T> mapError(Failure Function(Failure failure) transform) =>
+      mapFailure(transform);
+
   /// Runs [action] when this is an [Ok] and returns this result unchanged.
   ///
   /// For side effects — logging, analytics, a cache write — in the middle of
@@ -498,6 +632,29 @@ extension FutureResult<T> on Future<Result<T>> {
   Future<T> getOrElseWith(T Function(Failure failure) fallback) =>
       then((result) => result.getOrElseWith(fallback));
 
+  /// Awaits this result, but gives up after [duration].
+  ///
+  /// On expiry the future completes with an [Err] from [onTimeout], or a
+  /// [NetworkFailure] wrapping the [TimeoutException] by default. The
+  /// underlying call is not cancelled; its late result is discarded.
+  Future<Result<T>> withTimeout(
+    Duration duration, {
+    Failure Function()? onTimeout,
+  }) => timeout(
+    duration,
+    onTimeout: () {
+      final error = TimeoutException('Timed out after $duration', duration);
+      return Err<T>(
+        onTimeout?.call() ??
+            NetworkFailure(
+              title: 'withTimeout',
+              message: error.message!,
+              cause: error,
+            ),
+      );
+    },
+  );
+
   /// Awaits this result, then applies [Result.tap].
   Future<Result<T>> tap(void Function(Result<T> result) action) =>
       then((result) => result.tap(action));
@@ -516,6 +673,39 @@ extension FutureResult<T> on Future<Result<T>> {
 
   /// Awaits this result, then reads [Result.failureOrNull].
   Future<Failure?> get failureOrNull => then((result) => result.failureOrNull);
+}
+
+/// Helpers for streams of results.
+extension StreamResult<T> on Stream<Result<T>> {
+  /// The values of the [Ok] events, dropping failures.
+  Stream<T> get oks async* {
+    await for (final result in this) {
+      if (result case Ok(:final value)) yield value;
+    }
+  }
+
+  /// The failures of the [Err] events, dropping values.
+  Stream<Failure> get failures async* {
+    await for (final result in this) {
+      if (result case Err(:final failure)) yield failure;
+    }
+  }
+
+  /// Drains the stream into one result, like [Result.collect].
+  ///
+  /// Stops listening at the first [Err] and returns it.
+  Future<Result<List<T>>> collect() async {
+    final values = <T>[];
+    await for (final result in this) {
+      switch (result) {
+        case Ok(:final value):
+          values.add(value);
+        case Err(:final failure):
+          return Err<List<T>>(failure);
+      }
+    }
+    return Ok<List<T>>(values);
+  }
 }
 
 /// Stand-in for the absence of a value, since Dart has no `Unit` of its own.

@@ -1,3 +1,24 @@
+## 2.4.0
+
+- Added `Result.zipWith` and `Result.zip4`, combining results without an
+  intermediate record where one is not needed.
+- Added `Result.retry`, re-running a call that *returns* an `Err` (where
+  `guardWithRetry` retries calls that throw), with `retryIf` and a delay.
+- Added `mapBoth` and `mapError` (an alias of `mapFailure`) on `Result`.
+- Added `Result.guard` and `Result.guardSync`, delegating to the top-level
+  functions.
+- Added `failureForHttpStatus` (401/403 to `AuthFailure`, 408/504 to
+  `NetworkFailure`, the rest to `ApiFailure`) and `TimeoutFailureMapper`.
+- Added the const `Result.unit`, a shared `Ok(unit)` that allocates nothing.
+- Added `Failure.fromJson`, the inverse of `toJson`; an unknown `type` yields
+  an `UnknownFailure`. `cause` and `stackTrace` are not serialised.
+- Added `Result.fromNullable`, turning a null into a lazily built `Err`.
+- Added `Future<Result<T>>.withTimeout`, yielding a `NetworkFailure` (or your
+  own failure) when the call is too slow.
+- Added `Result.firstOk`, racing result futures for the first `Ok`.
+- Added `Stream<Result<T>>` helpers `oks`, `failures` and `collect`.
+- Backward compatible: no existing API changed.
+
 ## 2.3.2
 
 - Licensed under BSD-3-Clause. Requires a newer Dart SDK; dependencies upgraded. No change to the public API.
