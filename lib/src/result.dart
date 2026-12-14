@@ -675,6 +675,39 @@ extension FutureResult<T> on Future<Result<T>> {
   Future<Failure?> get failureOrNull => then((result) => result.failureOrNull);
 }
 
+/// Helpers for streams of results.
+extension StreamResult<T> on Stream<Result<T>> {
+  /// The values of the [Ok] events, dropping failures.
+  Stream<T> get oks async* {
+    await for (final result in this) {
+      if (result case Ok(:final value)) yield value;
+    }
+  }
+
+  /// The failures of the [Err] events, dropping values.
+  Stream<Failure> get failures async* {
+    await for (final result in this) {
+      if (result case Err(:final failure)) yield failure;
+    }
+  }
+
+  /// Drains the stream into one result, like [Result.collect].
+  ///
+  /// Stops listening at the first [Err] and returns it.
+  Future<Result<List<T>>> collect() async {
+    final values = <T>[];
+    await for (final result in this) {
+      switch (result) {
+        case Ok(:final value):
+          values.add(value);
+        case Err(:final failure):
+          return Err<List<T>>(failure);
+      }
+    }
+    return Ok<List<T>>(values);
+  }
+}
+
 /// Stand-in for the absence of a value, since Dart has no `Unit` of its own.
 ///
 /// Use `Result<Unit>` for operations whose success carries no payload — a
