@@ -206,6 +206,15 @@ sealed class Result<T> {
     mapping.FailureMapper mapper = const mapping.DefaultFailureMapper(),
   ]) => mapping.guardSync(body, mapper);
 
+  /// [Ok] of [value], or an [Err] from [onNull] when it is null.
+  ///
+  /// [onNull] runs only for null, so building the failure costs nothing on
+  /// the happy path.
+  static Result<T> fromNullable<T extends Object>(
+    T? value,
+    Failure Function() onNull,
+  ) => value == null ? Err<T>(onNull()) : Ok<T>(value);
+
   /// Whether this is an [Ok].
   bool get isOk;
 
