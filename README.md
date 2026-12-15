@@ -1,6 +1,6 @@
 # verdict
 
-**▶ [Live demo](https://ctrlaltdevelop.github.io/verdict/)** — a `switch` over `Result`, running in your browser, with
+**▶ [Live demo](https://ctrlaltdev.me/verdict/)** — a `switch` over `Result`, running in your browser, with
 a button per failure path.
 
 [![pub package](https://img.shields.io/pub/v/verdict.svg)](https://pub.dev/packages/verdict)
@@ -8,7 +8,7 @@ a button per failure path.
 [![CI](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml)
 [![license: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/CtrlAltDevelop/verdict/blob/main/LICENSE)
 [![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
-[![demo](https://img.shields.io/badge/demo-live-success)](https://ctrlaltdevelop.github.io/verdict/)
+[![demo](https://img.shields.io/badge/demo-live-success)](https://ctrlaltdev.me/verdict/)
 [![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/verdict)](https://github.com/CtrlAltDevelop/verdict/commits)
 
 A sealed `Result` type and a structured `Failure` hierarchy for Dart, so
@@ -335,7 +335,7 @@ trace, so keep it on error paths only.
 
 [`example/verdict_example.dart`](example/verdict_example.dart) walks a
 repository through every failure path. It runs in the browser at
-**[ctrlaltdevelop.github.io/verdict](https://ctrlaltdevelop.github.io/verdict/)** —
+**[ctrlaltdev.me/verdict](https://ctrlaltdev.me/verdict/)** —
 the same file, compiled with `dart compile js`, with a button per id so you
 can see which `Failure` each error maps to.
 
