@@ -1,15 +1,22 @@
 # verdict
 
-**▶ [Live demo](https://ctrlaltdev.me/verdict/)** — a `switch` over `Result`, running in your browser, with
+<p align="center">
+  <a href="https://ctrlaltdev.me/verdict/">
+    <img src="https://img.shields.io/badge/%E2%96%B6_LIVE_DEMO-Try_it_in_your_browser-0175C2?style=for-the-badge&logo=dart&logoColor=white&labelColor=0F172A" alt="Live demo: try it in your browser" height="44">
+  </a>
+</p>
+
+The demo is a `switch` over `Result`, running in your browser, with
 a button per failure path.
 
 [![pub package](https://img.shields.io/pub/v/verdict.svg)](https://pub.dev/packages/verdict)
 [![pub points](https://img.shields.io/pub/points/verdict)](https://pub.dev/packages/verdict/score)
-[![CI](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml)
+[![pub likes](https://img.shields.io/pub/likes/verdict)](https://pub.dev/packages/verdict/score)
+[![CI](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml?query=branch%3Amain)
 [![license: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/CtrlAltDevelop/verdict/blob/main/LICENSE)
+[![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdev.me/verdict/)
 [![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
-[![demo](https://img.shields.io/badge/demo-live-success)](https://ctrlaltdev.me/verdict/)
-[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/verdict)](https://github.com/CtrlAltDevelop/verdict/commits)
+[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/verdict/main)](https://github.com/CtrlAltDevelop/verdict/commits/main)
 
 A sealed `Result` type and a structured `Failure` hierarchy for Dart, so
 fallible calls return a typed verdict instead of throwing across layer
