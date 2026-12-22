@@ -4,6 +4,21 @@ import 'package:verdict/verdict.dart';
 const _failure = ApiFailure(title: 'test', message: 'boom', code: 400);
 
 void main() {
+  test('Ok and Err equality is symmetric across type arguments', () {
+    const Result<int> narrowOk = Ok<int>(1);
+    const Result<num> wideOk = Ok<num>(1);
+    expect(narrowOk == wideOk, isTrue);
+    expect(wideOk == narrowOk, isTrue);
+    expect(narrowOk.hashCode, wideOk.hashCode);
+
+    const failure = UnknownFailure(title: 't', message: 'm');
+    const Result<int> narrowErr = Err<int>(failure);
+    const Result<num> wideErr = Err<num>(failure);
+    expect(narrowErr == wideErr, isTrue);
+    expect(wideErr == narrowErr, isTrue);
+    expect(narrowErr.hashCode, wideErr.hashCode);
+  });
+
   group('Ok', () {
     test('reports itself as ok and exposes its value', () {
       const result = Ok<int>(1);

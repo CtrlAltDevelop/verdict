@@ -237,11 +237,17 @@ sealed class Result<T> {
     final done = Completer<Result<T>>();
     var pending = futures.length;
     for (final attempt in futures) {
-      attempt.then((result) {
-        pending--;
-        if (done.isCompleted) return;
-        if (result.isOk || pending == 0) done.complete(result);
-      }, onError: done.completeError);
+      attempt.then(
+        (result) {
+          pending--;
+          if (done.isCompleted) return;
+          if (result.isOk || pending == 0) done.complete(result);
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          // A loser that throws after the race is decided has nowhere to go.
+          if (!done.isCompleted) done.completeError(error, stackTrace);
+        },
+      );
     }
     return done.future;
   }
@@ -492,10 +498,10 @@ final class Ok<T> extends Result<T> {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Ok<T> && other.value == value;
+      identical(this, other) || other is Ok<Object?> && other.value == value;
 
   @override
-  int get hashCode => Object.hash(Ok<T>, value);
+  int get hashCode => Object.hash(Ok, value);
 }
 
 /// A failed [Result] carrying its [failure].
@@ -517,10 +523,11 @@ final class Err<T> extends Result<T> {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Err<T> && other.failure == failure;
+      identical(this, other) ||
+      other is Err<Object?> && other.failure == failure;
 
   @override
-  int get hashCode => Object.hash(Err<T>, failure);
+  int get hashCode => Object.hash(Err, failure);
 }
 
 /// Thrown by [Result.valueOrThrow] when the result is an [Err].
@@ -640,7 +647,9 @@ extension FutureResult<T> on Future<Result<T>> {
   Future<Result<T>> withTimeout(
     Duration duration, {
     Failure Function()? onTimeout,
-  }) => timeout(
+    // `then<Result<T>>` first: on a `Future<Ok<T>>` receiver, `timeout` would
+    // otherwise demand an `Ok<T>` from `onTimeout` and throw a `TypeError`.
+  }) => then<Result<T>>((result) => result).timeout(
     duration,
     onTimeout: () {
       final error = TimeoutException('Timed out after $duration', duration);

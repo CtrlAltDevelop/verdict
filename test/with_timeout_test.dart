@@ -7,6 +7,8 @@ Future<Result<int>> _after(Duration d, Result<int> r) =>
     Future.delayed(d, () => r);
 
 void main() {
+  _covariantTimeout();
+
   group('Future<Result>.withTimeout', () {
     test('passes through a result that arrives in time', () async {
       final r = await _after(
@@ -33,5 +35,16 @@ void main() {
       ).withTimeout(const Duration(milliseconds: 10), onTimeout: () => custom);
       expect(r, const Err<int>(custom));
     });
+  });
+}
+
+void _covariantTimeout() {
+  test('times out a Future<Ok<T>> without a TypeError', () async {
+    final Future<Ok<int>> slow = Future.delayed(
+      const Duration(milliseconds: 200),
+      () => const Ok(1),
+    );
+    final r = await slow.withTimeout(const Duration(milliseconds: 10));
+    expect(r.failureOrNull, isA<NetworkFailure>());
   });
 }
