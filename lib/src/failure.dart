@@ -63,6 +63,17 @@ sealed class Failure extends Equatable {
   /// Excluded from equality — see [cause].
   final StackTrace? stackTrace;
 
+  /// Whether trying the same call again later could plausibly succeed.
+  ///
+  /// True for a [NetworkFailure], and for an [ApiFailure] whose [code] is
+  /// 429, 500, 502, 503 or 504. It says nothing about whether repeating the
+  /// call is safe: check that for anything that is not idempotent.
+  bool get isRetryable => switch (this) {
+    NetworkFailure() => true,
+    ApiFailure(:final code) => const {429, 500, 502, 503, 504}.contains(code),
+    UnknownFailure() || AuthFailure() || CancelledFailure() => false,
+  };
+
   @override
   List<Object?> get props => [title, message, referenceId, code];
 

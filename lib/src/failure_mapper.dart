@@ -28,7 +28,18 @@ abstract interface class FailureMapper {
 /// mapper per SDK without a single function that imports all of them.
 class CompositeFailureMapper implements FailureMapper {
   /// Creates a mapper that tries each of [mappers] in order.
-  const CompositeFailureMapper(this.mappers, {required this.fallback});
+  const CompositeFailureMapper(
+    this.mappers, {
+    required this.fallback,
+    this.onFailure,
+  });
+
+  /// Sees every failure this mapper produces, with the error it came from —
+  /// one place to hang logging or crash reporting.
+  ///
+  /// Must not throw: a throw here escapes [map], and so `guard`.
+  final void Function(Failure failure, Object error, StackTrace? stackTrace)?
+  onFailure;
 
   /// The mappers to try, in priority order.
   final List<ChainedFailureMapper> mappers;
@@ -38,12 +49,40 @@ class CompositeFailureMapper implements FailureMapper {
 
   @override
   Failure map(Object error, [StackTrace? stackTrace]) {
+    final failure = _claim(error, stackTrace);
+    onFailure?.call(failure, error, stackTrace);
+    return failure;
+  }
+
+  Failure _claim(Object error, StackTrace? stackTrace) {
     for (final mapper in mappers) {
       final failure = mapper.tryMap(error, stackTrace);
       if (failure != null) return failure;
     }
     return fallback.map(error, stackTrace);
   }
+}
+
+/// A [ChainedFailureMapper] built from a closure, claiming errors of type [E].
+///
+/// Saves writing a class for a mapping that is one expression. [convert] may
+/// return `null` to decline an error of the right type.
+///
+/// ```dart
+/// TypedFailureMapper<HttpException>(
+///   (error, _) => failureForHttpStatus(error.status),
+/// )
+/// ```
+class TypedFailureMapper<E extends Object> implements ChainedFailureMapper {
+  /// Creates a mapper applying [convert] to every [E].
+  const TypedFailureMapper(this.convert);
+
+  /// Builds the failure for an error this mapper claims.
+  final Failure? Function(E error, StackTrace? stackTrace) convert;
+
+  @override
+  Failure? tryMap(Object error, [StackTrace? stackTrace]) =>
+      error is E ? convert(error, stackTrace) : null;
 }
 
 /// A mapper that handles only the errors it recognises.
