@@ -64,7 +64,8 @@ sealed class Result<T> {
   /// is left running after this returns.
   static Future<Result<List<T>>> collectAsync<T>(
     Iterable<Future<Result<T>>> results,
-  ) async => collect(await Future.wait(results));
+  ) async =>
+      collect(await Future.wait(results));
 
   /// Collects every [Failure] in [results], instead of stopping at the first
   /// one like [collect] does.
@@ -77,9 +78,9 @@ sealed class Result<T> {
   /// Result.collectFailures([Ok(1), Ok(2)]);                 // []
   /// ```
   static List<Failure> collectFailures<T>(Iterable<Result<T>> results) => [
-    for (final result in results)
-      if (result case Err(:final failure)) failure,
-  ];
+        for (final result in results)
+          if (result case Err(:final failure)) failure,
+      ];
 
   /// Like [collectFailures], but keyed by each failing result's position in
   /// [results] — for reporting which field or row a failure belongs to:
@@ -90,10 +91,11 @@ sealed class Result<T> {
   /// ```
   static Map<int, Failure> collectFailuresIndexed<T>(
     Iterable<Result<T>> results,
-  ) => {
-    for (final (index, result) in results.indexed)
-      if (result case Err(:final failure)) index: failure,
-  };
+  ) =>
+      {
+        for (final (index, result) in results.indexed)
+          if (result case Err(:final failure)) index: failure,
+      };
 
   /// Splits [results] into the successful values and the failures, each in
   /// input order — for keeping what worked while reporting what did not.
@@ -208,10 +210,11 @@ sealed class Result<T> {
   /// Result.zip(getName(), getAge()); // Result<(String, int)>
   /// ```
   static Result<(A, B)> zip<A, B>(Result<A> a, Result<B> b) => switch ((a, b)) {
-    (Ok(value: final valueA), Ok(value: final valueB)) => Ok((valueA, valueB)),
-    (Err(:final failure), _) => Err<(A, B)>(failure),
-    (_, Err(:final failure)) => Err<(A, B)>(failure),
-  };
+        (Ok(value: final valueA), Ok(value: final valueB)) =>
+          Ok((valueA, valueB)),
+        (Err(:final failure), _) => Err<(A, B)>(failure),
+        (_, Err(:final failure)) => Err<(A, B)>(failure),
+      };
 
   /// The three-result counterpart to [zip].
   ///
@@ -221,17 +224,18 @@ sealed class Result<T> {
     Result<A> a,
     Result<B> b,
     Result<C> c,
-  ) => switch ((a, b, c)) {
-    (
-      Ok(value: final valueA),
-      Ok(value: final valueB),
-      Ok(value: final valueC),
-    ) =>
-      Ok((valueA, valueB, valueC)),
-    (Err(:final failure), _, _) => Err<(A, B, C)>(failure),
-    (_, Err(:final failure), _) => Err<(A, B, C)>(failure),
-    (_, _, Err(:final failure)) => Err<(A, B, C)>(failure),
-  };
+  ) =>
+      switch ((a, b, c)) {
+        (
+          Ok(value: final valueA),
+          Ok(value: final valueB),
+          Ok(value: final valueC),
+        ) =>
+          Ok((valueA, valueB, valueC)),
+        (Err(:final failure), _, _) => Err<(A, B, C)>(failure),
+        (_, Err(:final failure), _) => Err<(A, B, C)>(failure),
+        (_, _, Err(:final failure)) => Err<(A, B, C)>(failure),
+      };
 
   /// A shared `Ok(unit)`, so a success with no payload allocates nothing.
   static const Result<Unit> unit = Ok<Unit>(Unit());
@@ -243,13 +247,14 @@ sealed class Result<T> {
     Result<A> a,
     Result<B> b,
     R Function(A a, B b) combine,
-  ) => switch ((a, b)) {
-    (Ok(value: final valueA), Ok(value: final valueB)) => Ok<R>(
-      combine(valueA, valueB),
-    ),
-    (Err(:final failure), _) => Err<R>(failure),
-    (_, Err(:final failure)) => Err<R>(failure),
-  };
+  ) =>
+      switch ((a, b)) {
+        (Ok(value: final valueA), Ok(value: final valueB)) => Ok<R>(
+            combine(valueA, valueB),
+          ),
+        (Err(:final failure), _) => Err<R>(failure),
+        (_, Err(:final failure)) => Err<R>(failure),
+      };
 
   /// The four-result counterpart to [zip3]; the first failure wins.
   static Result<(A, B, C, D)> zip4<A, B, C, D>(
@@ -257,19 +262,20 @@ sealed class Result<T> {
     Result<B> b,
     Result<C> c,
     Result<D> d,
-  ) => switch ((a, b, c, d)) {
-    (
-      Ok(value: final valueA),
-      Ok(value: final valueB),
-      Ok(value: final valueC),
-      Ok(value: final valueD),
-    ) =>
-      Ok((valueA, valueB, valueC, valueD)),
-    (Err(:final failure), _, _, _) => Err<(A, B, C, D)>(failure),
-    (_, Err(:final failure), _, _) => Err<(A, B, C, D)>(failure),
-    (_, _, Err(:final failure), _) => Err<(A, B, C, D)>(failure),
-    (_, _, _, Err(:final failure)) => Err<(A, B, C, D)>(failure),
-  };
+  ) =>
+      switch ((a, b, c, d)) {
+        (
+          Ok(value: final valueA),
+          Ok(value: final valueB),
+          Ok(value: final valueC),
+          Ok(value: final valueD),
+        ) =>
+          Ok((valueA, valueB, valueC, valueD)),
+        (Err(:final failure), _, _, _) => Err<(A, B, C, D)>(failure),
+        (_, Err(:final failure), _, _) => Err<(A, B, C, D)>(failure),
+        (_, _, Err(:final failure), _) => Err<(A, B, C, D)>(failure),
+        (_, _, _, Err(:final failure)) => Err<(A, B, C, D)>(failure),
+      };
 
   /// Runs [body] again while it returns an [Err], up to [maxAttempts] times,
   /// and returns the last result.
@@ -285,7 +291,7 @@ sealed class Result<T> {
     bool Function(Failure failure)? retryIf,
   }) async {
     assert(maxAttempts >= 1, 'maxAttempts must be at least 1');
-    for (var attempt = 1; ; attempt++) {
+    for (var attempt = 1;; attempt++) {
       final result = await body();
       if (result case Err(:final failure)) {
         if (attempt >= maxAttempts || !(retryIf?.call(failure) ?? true)) {
@@ -304,13 +310,15 @@ sealed class Result<T> {
   static Future<Result<T>> guard<T>(
     Future<T> Function() body, [
     mapping.FailureMapper mapper = const mapping.DefaultFailureMapper(),
-  ]) => mapping.guard(body, mapper);
+  ]) =>
+      mapping.guard(body, mapper);
 
   /// Runs [body], converting a throw into an [Err]. See `guardSync`.
   static Result<T> guardSync<T>(
     T Function() body, [
     mapping.FailureMapper mapper = const mapping.DefaultFailureMapper(),
-  ]) => mapping.guardSync(body, mapper);
+  ]) =>
+      mapping.guardSync(body, mapper);
 
   /// [Ok] of [value], or an [Err] from [onNull] when it is null.
   ///
@@ -319,7 +327,8 @@ sealed class Result<T> {
   static Result<T> fromNullable<T extends Object>(
     T? value,
     Failure Function() onNull,
-  ) => value == null ? Err<T>(onNull()) : Ok<T>(value);
+  ) =>
+      value == null ? Err<T>(onNull()) : Ok<T>(value);
 
   /// Races [attempts], resolving with the first [Ok] to complete.
   ///
@@ -368,15 +377,15 @@ sealed class Result<T> {
   /// here does not on its own prove failure — check [isErr] when the
   /// distinction matters.
   T? get valueOrNull => switch (this) {
-    Ok(:final value) => value,
-    Err() => null,
-  };
+        Ok(:final value) => value,
+        Err() => null,
+      };
 
   /// The failure when this is an [Err], or `null` when it is an [Ok].
   Failure? get failureOrNull => switch (this) {
-    Ok() => null,
-    Err(:final failure) => failure,
-  };
+        Ok() => null,
+        Err(:final failure) => failure,
+      };
 
   /// The value when this is an [Ok], otherwise throws a [FailureException].
   ///
@@ -385,24 +394,24 @@ sealed class Result<T> {
   /// prefer [fold], [getOrElse] or a `switch`: throwing here puts the error
   /// back into the control flow this package exists to keep it out of.
   T get valueOrThrow => switch (this) {
-    Ok(:final value) => value,
-    Err(:final failure) => throw FailureException(failure),
-  };
+        Ok(:final value) => value,
+        Err(:final failure) => throw FailureException(failure),
+      };
 
   /// The value when this is an [Ok], otherwise [fallback].
   T getOrElse(T fallback) => switch (this) {
-    Ok(:final value) => value,
-    Err() => fallback,
-  };
+        Ok(:final value) => value,
+        Err() => fallback,
+      };
 
   /// The value when this is an [Ok], otherwise the result of [fallback].
   ///
   /// The lazy counterpart to [getOrElse]: use it when the fallback is
   /// expensive, or when it depends on what went wrong.
   T getOrElseWith(T Function(Failure failure) fallback) => switch (this) {
-    Ok(:final value) => value,
-    Err(:final failure) => fallback(failure),
-  };
+        Ok(:final value) => value,
+        Err(:final failure) => fallback(failure),
+      };
 
   /// Collapses both branches into a single value of type [R].
   ///
@@ -415,17 +424,18 @@ sealed class Result<T> {
   R fold<R>({
     required R Function(T value) onOk,
     required R Function(Failure failure) onErr,
-  }) => switch (this) {
-    Ok(:final value) => onOk(value),
-    Err(:final failure) => onErr(failure),
-  };
+  }) =>
+      switch (this) {
+        Ok(:final value) => onOk(value),
+        Err(:final failure) => onErr(failure),
+      };
 
   /// Applies [transform] to the value of an [Ok], passing an [Err] through
   /// untouched.
   Result<R> map<R>(R Function(T value) transform) => switch (this) {
-    Ok(:final value) => Ok<R>(transform(value)),
-    Err(:final failure) => Err<R>(failure),
-  };
+        Ok(:final value) => Ok<R>(transform(value)),
+        Err(:final failure) => Err<R>(failure),
+      };
 
   /// The asynchronous counterpart to [map].
   Future<Result<R>> mapAsync<R>(Future<R> Function(T value) transform) async =>
@@ -437,9 +447,9 @@ sealed class Result<T> {
   /// Chains another fallible operation onto an [Ok], passing an [Err]
   /// through untouched.
   Result<R> flatMap<R>(Result<R> Function(T value) transform) => switch (this) {
-    Ok(:final value) => transform(value),
-    Err(:final failure) => Err<R>(failure),
-  };
+        Ok(:final value) => transform(value),
+        Err(:final failure) => Err<R>(failure),
+      };
 
   /// The asynchronous counterpart to [flatMap].
   ///
@@ -449,10 +459,11 @@ sealed class Result<T> {
   /// ```
   Future<Result<R>> flatMapAsync<R>(
     Future<Result<R>> Function(T value) transform,
-  ) async => switch (this) {
-    Ok(:final value) => await transform(value),
-    Err(:final failure) => Err<R>(failure),
-  };
+  ) async =>
+      switch (this) {
+        Ok(:final value) => await transform(value),
+        Err(:final failure) => Err<R>(failure),
+      };
 
   /// Fails an [Ok] whose value does not satisfy [predicate], passing an
   /// [Err] through untouched.
@@ -467,10 +478,12 @@ sealed class Result<T> {
   Result<T> ensure(
     bool Function(T value) predicate,
     Failure Function(T value) onUnsatisfied,
-  ) => switch (this) {
-    Ok(:final value) => predicate(value) ? this : Err<T>(onUnsatisfied(value)),
-    Err() => this,
-  };
+  ) =>
+      switch (this) {
+        Ok(:final value) =>
+          predicate(value) ? this : Err<T>(onUnsatisfied(value)),
+        Err() => this,
+      };
 
   /// Applies [transform] to the failure of an [Err], passing an [Ok] through
   /// untouched.
@@ -490,9 +503,9 @@ sealed class Result<T> {
   /// final settings = (await load()).recover((_) => Settings.defaults());
   /// ```
   Result<T> recover(T Function(Failure failure) transform) => switch (this) {
-    Ok() => this,
-    Err(:final failure) => Ok<T>(transform(failure)),
-  };
+        Ok() => this,
+        Err(:final failure) => Ok<T>(transform(failure)),
+      };
 
   /// Like [recover], but [transform] may itself fail — a retry, or a fall
   /// back to a cache that might be empty.
@@ -508,10 +521,11 @@ sealed class Result<T> {
   /// future this returns.
   Future<Result<T>> recoverAsync(
     Future<T> Function(Failure failure) transform,
-  ) async => switch (this) {
-    Ok() => this,
-    Err(:final failure) => Ok<T>(await transform(failure)),
-  };
+  ) async =>
+      switch (this) {
+        Ok() => this,
+        Err(:final failure) => Ok<T>(await transform(failure)),
+      };
 
   /// The asynchronous counterpart to [recoverWith] — the fallback that may
   /// itself fail, when reaching it is asynchronous.
@@ -526,10 +540,11 @@ sealed class Result<T> {
   /// ```
   Future<Result<T>> recoverWithAsync(
     Future<Result<T>> Function(Failure failure) transform,
-  ) async => switch (this) {
-    Ok() => this,
-    Err(:final failure) => await transform(failure),
-  };
+  ) async =>
+      switch (this) {
+        Ok() => this,
+        Err(:final failure) => await transform(failure),
+      };
 
   /// The asynchronous counterpart to [mapFailure].
   ///
@@ -537,20 +552,22 @@ sealed class Result<T> {
   /// server error code into a localised message, say.
   Future<Result<T>> mapFailureAsync(
     Future<Failure> Function(Failure failure) transform,
-  ) async => switch (this) {
-    Ok() => this,
-    Err(:final failure) => Err<T>(await transform(failure)),
-  };
+  ) async =>
+      switch (this) {
+        Ok() => this,
+        Err(:final failure) => Err<T>(await transform(failure)),
+      };
 
   /// Transforms the value of an [Ok] with [onOk] or the failure of an [Err]
   /// with [onErr], staying a [Result] either way.
   Result<R> mapBoth<R>({
     required R Function(T value) onOk,
     required Failure Function(Failure failure) onErr,
-  }) => switch (this) {
-    Ok(:final value) => Ok<R>(onOk(value)),
-    Err(:final failure) => Err<R>(onErr(failure)),
-  };
+  }) =>
+      switch (this) {
+        Ok(:final value) => Ok<R>(onOk(value)),
+        Err(:final failure) => Err<R>(onErr(failure)),
+      };
 
   /// An alias for [mapFailure].
   Result<T> mapError(Failure Function(Failure failure) transform) =>
@@ -654,9 +671,9 @@ class FailureException implements Exception {
 extension NestedResult<T> on Result<Result<T>> {
   /// Collapses `Result<Result<T>>` into `Result<T>`.
   Result<T> flatten() => switch (this) {
-    Ok(:final value) => value,
-    Err(:final failure) => Err<T>(failure),
-  };
+        Ok(:final value) => value,
+        Err(:final failure) => Err<T>(failure),
+      };
 }
 
 /// Chaining for results that have not been awaited yet, so a pipeline reads
@@ -685,13 +702,15 @@ extension FutureResult<T> on Future<Result<T>> {
   /// Awaits this result, then applies [Result.flatMapAsync].
   Future<Result<R>> flatMapAsync<R>(
     Future<Result<R>> Function(T value) transform,
-  ) => then((result) => result.flatMapAsync(transform));
+  ) =>
+      then((result) => result.flatMapAsync(transform));
 
   /// Awaits this result, then applies [Result.ensure].
   Future<Result<T>> ensure(
     bool Function(T value) predicate,
     Failure Function(T value) onUnsatisfied,
-  ) => then((result) => result.ensure(predicate, onUnsatisfied));
+  ) =>
+      then((result) => result.ensure(predicate, onUnsatisfied));
 
   /// Awaits this result, then applies [Result.mapFailure].
   Future<Result<T>> mapFailure(Failure Function(Failure failure) transform) =>
@@ -704,22 +723,26 @@ extension FutureResult<T> on Future<Result<T>> {
   /// Awaits this result, then applies [Result.recoverWith].
   Future<Result<T>> recoverWith(
     Result<T> Function(Failure failure) transform,
-  ) => then((result) => result.recoverWith(transform));
+  ) =>
+      then((result) => result.recoverWith(transform));
 
   /// Awaits this result, then applies [Result.recoverAsync].
   Future<Result<T>> recoverAsync(
     Future<T> Function(Failure failure) transform,
-  ) => then((result) => result.recoverAsync(transform));
+  ) =>
+      then((result) => result.recoverAsync(transform));
 
   /// Awaits this result, then applies [Result.recoverWithAsync].
   Future<Result<T>> recoverWithAsync(
     Future<Result<T>> Function(Failure failure) transform,
-  ) => then((result) => result.recoverWithAsync(transform));
+  ) =>
+      then((result) => result.recoverWithAsync(transform));
 
   /// Awaits this result, then applies [Result.mapFailureAsync].
   Future<Result<T>> mapFailureAsync(
     Future<Failure> Function(Failure failure) transform,
-  ) => then((result) => result.mapFailureAsync(transform));
+  ) =>
+      then((result) => result.mapFailureAsync(transform));
 
   /// Awaits this result, then applies [Result.onOk].
   Future<Result<T>> onOk(void Function(T value) action) =>
@@ -733,7 +756,8 @@ extension FutureResult<T> on Future<Result<T>> {
   Future<R> fold<R>({
     required R Function(T value) onOk,
     required R Function(Failure failure) onErr,
-  }) => then((result) => result.fold(onOk: onOk, onErr: onErr));
+  }) =>
+      then((result) => result.fold(onOk: onOk, onErr: onErr));
 
   /// Awaits this result, then applies [Result.getOrElse].
   Future<T> getOrElse(T fallback) =>
@@ -753,20 +777,21 @@ extension FutureResult<T> on Future<Result<T>> {
     Failure Function()? onTimeout,
     // `then<Result<T>>` first: on a `Future<Ok<T>>` receiver, `timeout` would
     // otherwise demand an `Ok<T>` from `onTimeout` and throw a `TypeError`.
-  }) => then<Result<T>>((result) => result).timeout(
-    duration,
-    onTimeout: () {
-      final error = TimeoutException('Timed out after $duration', duration);
-      return Err<T>(
-        onTimeout?.call() ??
-            NetworkFailure(
-              title: 'withTimeout',
-              message: error.message!,
-              cause: error,
-            ),
+  }) =>
+      then<Result<T>>((result) => result).timeout(
+        duration,
+        onTimeout: () {
+          final error = TimeoutException('Timed out after $duration', duration);
+          return Err<T>(
+            onTimeout?.call() ??
+                NetworkFailure(
+                  title: 'withTimeout',
+                  message: error.message!,
+                  cause: error,
+                ),
+          );
+        },
       );
-    },
-  );
 
   /// Awaits this result, then applies [Result.tap].
   Future<Result<T>> tap(void Function(Result<T> result) action) =>

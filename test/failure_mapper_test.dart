@@ -9,8 +9,8 @@ class _TimeoutMapper implements ChainedFailureMapper {
   @override
   Failure? tryMap(Object error, [StackTrace? stackTrace]) =>
       error is _TimeoutError
-      ? const NetworkFailure(title: 'timeout', message: 'timed out')
-      : null;
+          ? const NetworkFailure(title: 'timeout', message: 'timed out')
+          : null;
 }
 
 class _NeverMapper implements ChainedFailureMapper {

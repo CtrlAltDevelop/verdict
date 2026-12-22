@@ -316,12 +316,10 @@ void main() {
 
     test('a failure short-circuits the whole chain', () async {
       var called = false;
-      final name = await err()
-          .map((n) {
-            called = true;
-            return 'n=$n';
-          })
-          .getOrElseWith((f) => f.message);
+      final name = await err().map((n) {
+        called = true;
+        return 'n=$n';
+      }).getOrElseWith((f) => f.message);
 
       expect(name, 'boom');
       expect(called, isFalse);

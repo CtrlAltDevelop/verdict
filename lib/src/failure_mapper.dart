@@ -39,7 +39,7 @@ class CompositeFailureMapper implements FailureMapper {
   ///
   /// Must not throw: a throw here escapes [map], and so `guard`.
   final void Function(Failure failure, Object error, StackTrace? stackTrace)?
-  onFailure;
+      onFailure;
 
   /// The mappers to try, in priority order.
   final List<ChainedFailureMapper> mappers;
@@ -106,9 +106,8 @@ class DefaultFailureMapper implements FailureMapper {
   Failure map(Object error, [StackTrace? stackTrace]) {
     final origin = failureOrigin(stackTrace: stackTrace);
     final text = error.toString();
-    final message = error is Exception
-        ? text.replaceFirst(_exceptionPrefix, '')
-        : text;
+    final message =
+        error is Exception ? text.replaceFirst(_exceptionPrefix, '') : text;
     return UnknownFailure(
       title: origin,
       message: message,
@@ -179,7 +178,7 @@ Future<Result<T>> guardWithRetry<T>(
   bool Function(Object error)? retryIf,
 ]) async {
   assert(maxAttempts >= 1, 'maxAttempts must be at least 1');
-  for (var attempt = 1; ; attempt++) {
+  for (var attempt = 1;; attempt++) {
     try {
       return Ok<T>(await body());
     } catch (error, stackTrace) {
