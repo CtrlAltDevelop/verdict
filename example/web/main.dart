@@ -44,7 +44,7 @@ void _runExample() {
       example.main,
       (error, _) => _line('$error', 'err'),
       zoneSpecification: ZoneSpecification(
-        print: (_, _, _, line) => _line(line, 'out'),
+        print: (self, parent, zone, line) => _line(line, 'out'),
       ),
     ),
   );
@@ -68,9 +68,9 @@ Future<void> _runId(String id) async {
 /// `Failure.title` is left out for the same reason: it carries a stack-derived
 /// origin, which minified JavaScript frames cannot give.
 String _variant(Failure failure) => switch (failure) {
-  ApiFailure() => 'ApiFailure',
-  NetworkFailure() => 'NetworkFailure',
-  AuthFailure() => 'AuthFailure',
-  CancelledFailure() => 'CancelledFailure',
-  UnknownFailure() => 'UnknownFailure',
-};
+      ApiFailure() => 'ApiFailure',
+      NetworkFailure() => 'NetworkFailure',
+      AuthFailure() => 'AuthFailure',
+      CancelledFailure() => 'CancelledFailure',
+      UnknownFailure() => 'UnknownFailure',
+    };

@@ -15,7 +15,7 @@ a button per failure path.
 [![CI](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml?query=branch%3Amain)
 [![license: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/CtrlAltDevelop/verdict/blob/main/LICENSE)
 [![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdev.me/verdict/)
-[![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
+[![Dart](https://img.shields.io/badge/Dart-%5E3.4-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/verdict/main)](https://github.com/CtrlAltDevelop/verdict/commits/main)
 
 A sealed `Result` type and a structured `Failure` hierarchy for Dart, so
@@ -53,14 +53,11 @@ dependencies:
   verdict: ">=2.3.0 <3.0.0"
 ```
 
-Requires Dart 3.12.0 or newer — Flutter 3.44.0 or newer, if you are on
-Flutter. The code needs only Dart 3.0 — sealed classes and
-pattern matching — so the floor is the one every package here is gated on
-rather than a requirement of the source. Dependency bounds are ranges rather
-than carets, so upgrading `verdict` does not drag the rest of your resolution
-forward with it. There is no `flutter` constraint in `pubspec.yaml`, so the
-package still resolves in server and CLI projects with no Flutter SDK
-installed.
+Requires Dart 3.4.0 or newer (Flutter 3.22.0 or newer, if you are on
+Flutter). Dependency bounds are ranges rather than carets, so upgrading
+`verdict` does not drag the rest of your resolution forward with it. There is
+no `flutter` constraint in `pubspec.yaml`, so the package still resolves in
+server and CLI projects with no Flutter SDK installed.
 
 ## Result
 
