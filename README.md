@@ -1,15 +1,22 @@
 # verdict
 
-**▶ [Live demo](https://ctrlaltdevelop.github.io/verdict/)** — a `switch` over `Result`, running in your browser, with
+<p align="center">
+  <a href="https://ctrlaltdev.me/verdict/">
+    <img src="https://img.shields.io/badge/%E2%96%B6_LIVE_DEMO-Try_it_in_your_browser-0175C2?style=for-the-badge&logo=dart&logoColor=white&labelColor=0F172A" alt="Live demo: try it in your browser" height="44">
+  </a>
+</p>
+
+The demo is a `switch` over `Result`, running in your browser, with
 a button per failure path.
 
 [![pub package](https://img.shields.io/pub/v/verdict.svg)](https://pub.dev/packages/verdict)
 [![pub points](https://img.shields.io/pub/points/verdict)](https://pub.dev/packages/verdict/score)
-[![CI](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml)
+[![pub likes](https://img.shields.io/pub/likes/verdict)](https://pub.dev/packages/verdict/score)
+[![CI](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CtrlAltDevelop/verdict/actions/workflows/ci.yml?query=branch%3Amain)
 [![license: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/CtrlAltDevelop/verdict/blob/main/LICENSE)
-[![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
-[![demo](https://img.shields.io/badge/demo-live-success)](https://ctrlaltdevelop.github.io/verdict/)
-[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/verdict)](https://github.com/CtrlAltDevelop/verdict/commits)
+[![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdev.me/verdict/)
+[![Dart](https://img.shields.io/badge/Dart-%5E3.4-0175C2?logo=dart&logoColor=white)](https://dart.dev)
+[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/verdict/main)](https://github.com/CtrlAltDevelop/verdict/commits/main)
 
 A sealed `Result` type and a structured `Failure` hierarchy for Dart, so
 fallible calls return a typed verdict instead of throwing across layer
@@ -46,14 +53,11 @@ dependencies:
   verdict: ">=2.3.0 <3.0.0"
 ```
 
-Requires Dart 3.12.0 or newer — Flutter 3.44.0 or newer, if you are on
-Flutter. The code needs only Dart 3.0 — sealed classes and
-pattern matching — so the floor is the one every package here is gated on
-rather than a requirement of the source. Dependency bounds are ranges rather
-than carets, so upgrading `verdict` does not drag the rest of your resolution
-forward with it. There is no `flutter` constraint in `pubspec.yaml`, so the
-package still resolves in server and CLI projects with no Flutter SDK
-installed.
+Requires Dart 3.4.0 or newer (Flutter 3.22.0 or newer, if you are on
+Flutter). Dependency bounds are ranges rather than carets, so upgrading
+`verdict` does not drag the rest of your resolution forward with it. There is
+no `flutter` constraint in `pubspec.yaml`, so the package still resolves in
+server and CLI projects with no Flutter SDK installed.
 
 ## Result
 
@@ -201,6 +205,24 @@ await stream.collect(); // Result<List<T>>, stops at the first Err
 Failure.fromJson(jsonDecode(body) as Map<String, Object?>); // inverse of toJson
 ```
 
+### Batches, backoff and throwing APIs
+
+```dart
+final (users, failures) = Result.partition(results);  // keep what worked
+Result.traverse(['1', '2'], parseInt);                // stops at the first Err
+await Result.traverseAsync(ids, repo.getUser, concurrency: 4);
+await Result.zipAsync(repo.getUser(id), repo.getCart(id));
+
+await api.fetchUser(id).toResult(mapper);             // Future<Result<User>>
+socket.messages.toResults(mapper);                    // errors become Err events
+
+await Result.retry(
+  () => repo.getUser(id),
+  delayBetweenAttempts: exponentialBackoff(),         // capped, with jitter
+  retryIf: (failure) => failure.isRetryable,          // network, 429, 5xx
+);
+```
+
 ## Failure
 
 Five variants, chosen so the UI can pick a different response for each:
@@ -279,6 +301,19 @@ const mapper = CompositeFailureMapper(
 does not return `null`; `DefaultFailureMapper` is a catch-all that surfaces an
 `Exception`'s message as an `UnknownFailure`.
 
+For a one-expression mapping, `TypedFailureMapper` saves the class, and
+`onFailure` sees every failure the composite produces:
+
+```dart
+final mapper = CompositeFailureMapper(
+  [TypedFailureMapper<FormatException>(
+    (error, _) => UnknownFailure(title: 'parse', message: error.message),
+  )],
+  fallback: const DefaultFailureMapper(),
+  onFailure: (failure, error, stackTrace) => log(failure.message),
+);
+```
+
 ### HTTP statuses and timeouts
 
 `failureForHttpStatus(status)` maps a status code to a failure (401/403 to
@@ -335,7 +370,7 @@ trace, so keep it on error paths only.
 
 [`example/verdict_example.dart`](example/verdict_example.dart) walks a
 repository through every failure path. It runs in the browser at
-**[ctrlaltdevelop.github.io/verdict](https://ctrlaltdevelop.github.io/verdict/)** —
+**[ctrlaltdev.me/verdict](https://ctrlaltdev.me/verdict/)** —
 the same file, compiled with `dart compile js`, with a button per id so you
 can see which `Failure` each error maps to.
 

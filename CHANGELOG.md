@@ -1,3 +1,22 @@
+## 2.5.0
+
+- Lowered the SDK floor to Dart 3.4.0.
+- Added `Result.partition`, `Result.traverse`, `Result.traverseAsync` (with a
+  concurrency limit) and `Result.zipAsync`.
+- Added `Future<T>.toResult` and `Stream<T>.toResults`.
+- Added `TypedFailureMapper` and `CompositeFailureMapper.onFailure`.
+- Added `exponentialBackoff` (with jitter) and `Failure.isRetryable`.
+- Fixed: a `firstOk` attempt that threw after the race was decided raised an
+  uncaught `StateError`.
+- Fixed: `withTimeout` threw a `TypeError` on a `Future<Ok<T>>`.
+- Fixed: minified web builds wrote renamed types in `toJson`, so `fromJson`
+  returned an `UnknownFailure`.
+- Fixed: `failureOrigin` returned `Unknown Location` for web stack traces.
+  Minified builds now yield minified names there.
+- **Behaviour change:** `Ok` and `Err` equality now ignores the type argument
+  in both directions (`Ok<int>(1) == Ok<num>(1)` was true one way round only),
+  and their `hashCode`s match.
+
 ## 2.4.0
 
 - Added `Result.zipWith` and `Result.zip4`, combining results without an

@@ -28,7 +28,18 @@ abstract interface class FailureMapper {
 /// mapper per SDK without a single function that imports all of them.
 class CompositeFailureMapper implements FailureMapper {
   /// Creates a mapper that tries each of [mappers] in order.
-  const CompositeFailureMapper(this.mappers, {required this.fallback});
+  const CompositeFailureMapper(
+    this.mappers, {
+    required this.fallback,
+    this.onFailure,
+  });
+
+  /// Sees every failure this mapper produces, with the error it came from —
+  /// one place to hang logging or crash reporting.
+  ///
+  /// Must not throw: a throw here escapes [map], and so `guard`.
+  final void Function(Failure failure, Object error, StackTrace? stackTrace)?
+      onFailure;
 
   /// The mappers to try, in priority order.
   final List<ChainedFailureMapper> mappers;
@@ -38,12 +49,40 @@ class CompositeFailureMapper implements FailureMapper {
 
   @override
   Failure map(Object error, [StackTrace? stackTrace]) {
+    final failure = _claim(error, stackTrace);
+    onFailure?.call(failure, error, stackTrace);
+    return failure;
+  }
+
+  Failure _claim(Object error, StackTrace? stackTrace) {
     for (final mapper in mappers) {
       final failure = mapper.tryMap(error, stackTrace);
       if (failure != null) return failure;
     }
     return fallback.map(error, stackTrace);
   }
+}
+
+/// A [ChainedFailureMapper] built from a closure, claiming errors of type [E].
+///
+/// Saves writing a class for a mapping that is one expression. [convert] may
+/// return `null` to decline an error of the right type.
+///
+/// ```dart
+/// TypedFailureMapper<HttpException>(
+///   (error, _) => failureForHttpStatus(error.status),
+/// )
+/// ```
+class TypedFailureMapper<E extends Object> implements ChainedFailureMapper {
+  /// Creates a mapper applying [convert] to every [E].
+  const TypedFailureMapper(this.convert);
+
+  /// Builds the failure for an error this mapper claims.
+  final Failure? Function(E error, StackTrace? stackTrace) convert;
+
+  @override
+  Failure? tryMap(Object error, [StackTrace? stackTrace]) =>
+      error is E ? convert(error, stackTrace) : null;
 }
 
 /// A mapper that handles only the errors it recognises.
@@ -67,9 +106,8 @@ class DefaultFailureMapper implements FailureMapper {
   Failure map(Object error, [StackTrace? stackTrace]) {
     final origin = failureOrigin(stackTrace: stackTrace);
     final text = error.toString();
-    final message = error is Exception
-        ? text.replaceFirst(_exceptionPrefix, '')
-        : text;
+    final message =
+        error is Exception ? text.replaceFirst(_exceptionPrefix, '') : text;
     return UnknownFailure(
       title: origin,
       message: message,
@@ -140,7 +178,7 @@ Future<Result<T>> guardWithRetry<T>(
   bool Function(Object error)? retryIf,
 ]) async {
   assert(maxAttempts >= 1, 'maxAttempts must be at least 1');
-  for (var attempt = 1; ; attempt++) {
+  for (var attempt = 1;; attempt++) {
     try {
       return Ok<T>(await body());
     } catch (error, stackTrace) {
@@ -183,6 +221,23 @@ final RegExp _exceptionPrefix = RegExp(r'^\w*Exception: ');
 
 final RegExp _framedMethod = RegExp(r'#\d+\s+(.+?)\s+\(');
 final RegExp _bareMethod = RegExp(r'#\d+\s+(\S+)');
+
+// Web traces are the JavaScript engine's own: `at name (url:1:2)` on V8,
+// `name@url:1:2` on Firefox and Safari. Nameless frames match neither.
+final RegExp _v8Method = RegExp(r'^\s*at (?:async |new )?(.+?) \(');
+final RegExp _geckoMethod = RegExp(r'^([^@\s]+)@\S+:\d+');
+
+// shortcut: dart2js runtime frames are recognised by their unminified names;
+// a minified trace only yields minified names, so map it with source maps.
+final RegExp _webRuntimeFrame = RegExp(
+  r'throwExpression|wrapException|throw_|StackTrace_current|failureOrigin',
+);
+
+String? _webMethod(String line) {
+  final match = _v8Method.firstMatch(line) ?? _geckoMethod.firstMatch(line);
+  final method = match?.group(1)?.replaceFirst('Object.', '');
+  return method == null || _webRuntimeFrame.hasMatch(method) ? null : method;
+}
 
 /// Best-effort name of the call site that produced a failure, for use as
 /// [Failure.title].
@@ -234,7 +289,7 @@ String failureOrigin({
 
     final match =
         _framedMethod.firstMatch(line) ?? _bareMethod.firstMatch(line);
-    final method = match?.group(1);
+    final method = match?.group(1) ?? _webMethod(line);
     if (method != null) return method;
   }
   return 'Unknown Location';

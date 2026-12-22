@@ -1,4 +1,4 @@
-# Publishes the example to https://ctrlaltdevelop.github.io/verdict/
+# Publishes the example to https://ctrlaltdev.me/verdict/
 # Repo Settings → Pages → Source must be "GitHub Actions".
 #
 # The package is pure Dart, so there is no Flutter web build to run: the

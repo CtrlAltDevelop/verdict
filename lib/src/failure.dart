@@ -63,12 +63,23 @@ sealed class Failure extends Equatable {
   /// Excluded from equality — see [cause].
   final StackTrace? stackTrace;
 
+  /// Whether trying the same call again later could plausibly succeed.
+  ///
+  /// True for a [NetworkFailure], and for an [ApiFailure] whose [code] is
+  /// 429, 500, 502, 503 or 504. It says nothing about whether repeating the
+  /// call is safe: check that for anything that is not idempotent.
+  bool get isRetryable => switch (this) {
+        NetworkFailure() => true,
+        ApiFailure(:final code) =>
+          const {429, 500, 502, 503, 504}.contains(code),
+        UnknownFailure() || AuthFailure() || CancelledFailure() => false,
+      };
+
   @override
   List<Object?> get props => [title, message, referenceId, code];
 
   @override
-  String toString() =>
-      '$runtimeType(title: $title, message: $message, '
+  String toString() => '$runtimeType(title: $title, message: $message, '
       'code: $code, referenceId: $referenceId)';
 
   /// A JSON-safe map of this failure's displayable fields, for logging or an
@@ -78,12 +89,19 @@ sealed class Failure extends Equatable {
   /// meant for a debugger or a crash reporter's own structured fields, not
   /// for JSON that might be rendered or stored.
   Map<String, Object?> toMap() => {
-    'type': runtimeType.toString(),
-    'title': title,
-    'message': message,
-    if (referenceId != null) 'referenceId': referenceId,
-    if (code != null) 'code': code,
-  };
+        // Spelled out: `runtimeType` is renamed by minified web builds.
+        'type': switch (this) {
+          ApiFailure() => 'ApiFailure',
+          NetworkFailure() => 'NetworkFailure',
+          UnknownFailure() => 'UnknownFailure',
+          AuthFailure() => 'AuthFailure',
+          CancelledFailure() => 'CancelledFailure',
+        },
+        'title': title,
+        'message': message,
+        if (referenceId != null) 'referenceId': referenceId,
+        if (code != null) 'code': code,
+      };
 
   /// Alias for [toMap], for callers that pass this straight to `jsonEncode`.
   Map<String, Object?> toJson() => toMap();
@@ -101,16 +119,16 @@ sealed class Failure extends Equatable {
     final referenceId = json['referenceId'] as String?;
     return switch (json['type']) {
       'ApiFailure' => ApiFailure(
-        title: title,
-        message: message,
-        code: code,
-        referenceId: referenceId,
-      ),
+          title: title,
+          message: message,
+          code: code,
+          referenceId: referenceId,
+        ),
       'NetworkFailure' => NetworkFailure(
-        title: title,
-        message: message,
-        code: code,
-      ),
+          title: title,
+          message: message,
+          code: code,
+        ),
       'AuthFailure' => AuthFailure(title: title, message: message),
       'CancelledFailure' => CancelledFailure(title: title, message: message),
       _ => UnknownFailure(title: title, message: message),
@@ -142,14 +160,15 @@ final class ApiFailure extends Failure {
     String? referenceId,
     Object? cause,
     StackTrace? stackTrace,
-  }) => ApiFailure(
-    title: title ?? this.title,
-    message: message ?? this.message,
-    code: code ?? this.code,
-    referenceId: referenceId ?? this.referenceId,
-    cause: cause ?? this.cause,
-    stackTrace: stackTrace ?? this.stackTrace,
-  );
+  }) =>
+      ApiFailure(
+        title: title ?? this.title,
+        message: message ?? this.message,
+        code: code ?? this.code,
+        referenceId: referenceId ?? this.referenceId,
+        cause: cause ?? this.cause,
+        stackTrace: stackTrace ?? this.stackTrace,
+      );
 }
 
 /// The server could not be reached, or did not answer in time.
@@ -173,13 +192,14 @@ final class NetworkFailure extends Failure {
     int? code,
     Object? cause,
     StackTrace? stackTrace,
-  }) => NetworkFailure(
-    title: title ?? this.title,
-    message: message ?? this.message,
-    code: code ?? this.code,
-    cause: cause ?? this.cause,
-    stackTrace: stackTrace ?? this.stackTrace,
-  );
+  }) =>
+      NetworkFailure(
+        title: title ?? this.title,
+        message: message ?? this.message,
+        code: code ?? this.code,
+        cause: cause ?? this.cause,
+        stackTrace: stackTrace ?? this.stackTrace,
+      );
 }
 
 /// Something failed in a way that does not fit the other variants.
@@ -201,12 +221,13 @@ final class UnknownFailure extends Failure {
     String? message,
     Object? cause,
     StackTrace? stackTrace,
-  }) => UnknownFailure(
-    title: title ?? this.title,
-    message: message ?? this.message,
-    cause: cause ?? this.cause,
-    stackTrace: stackTrace ?? this.stackTrace,
-  );
+  }) =>
+      UnknownFailure(
+        title: title ?? this.title,
+        message: message ?? this.message,
+        cause: cause ?? this.cause,
+        stackTrace: stackTrace ?? this.stackTrace,
+      );
 }
 
 /// The caller is not authenticated, or the session is no longer usable.
@@ -228,12 +249,13 @@ final class AuthFailure extends Failure {
     String? message,
     Object? cause,
     StackTrace? stackTrace,
-  }) => AuthFailure(
-    title: title ?? this.title,
-    message: message ?? this.message,
-    cause: cause ?? this.cause,
-    stackTrace: stackTrace ?? this.stackTrace,
-  );
+  }) =>
+      AuthFailure(
+        title: title ?? this.title,
+        message: message ?? this.message,
+        cause: cause ?? this.cause,
+        stackTrace: stackTrace ?? this.stackTrace,
+      );
 }
 
 /// The user backed out of a flow before it completed.
@@ -256,10 +278,11 @@ final class CancelledFailure extends Failure {
     String? message,
     Object? cause,
     StackTrace? stackTrace,
-  }) => CancelledFailure(
-    title: title ?? this.title,
-    message: message ?? this.message,
-    cause: cause ?? this.cause,
-    stackTrace: stackTrace ?? this.stackTrace,
-  );
+  }) =>
+      CancelledFailure(
+        title: title ?? this.title,
+        message: message ?? this.message,
+        cause: cause ?? this.cause,
+        stackTrace: stackTrace ?? this.stackTrace,
+      );
 }
