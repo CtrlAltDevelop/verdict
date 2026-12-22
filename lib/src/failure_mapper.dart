@@ -184,6 +184,23 @@ final RegExp _exceptionPrefix = RegExp(r'^\w*Exception: ');
 final RegExp _framedMethod = RegExp(r'#\d+\s+(.+?)\s+\(');
 final RegExp _bareMethod = RegExp(r'#\d+\s+(\S+)');
 
+// Web traces are the JavaScript engine's own: `at name (url:1:2)` on V8,
+// `name@url:1:2` on Firefox and Safari. Nameless frames match neither.
+final RegExp _v8Method = RegExp(r'^\s*at (?:async |new )?(.+?) \(');
+final RegExp _geckoMethod = RegExp(r'^([^@\s]+)@\S+:\d+');
+
+// shortcut: dart2js runtime frames are recognised by their unminified names;
+// a minified trace only yields minified names, so map it with source maps.
+final RegExp _webRuntimeFrame = RegExp(
+  r'throwExpression|wrapException|throw_|StackTrace_current|failureOrigin',
+);
+
+String? _webMethod(String line) {
+  final match = _v8Method.firstMatch(line) ?? _geckoMethod.firstMatch(line);
+  final method = match?.group(1)?.replaceFirst('Object.', '');
+  return method == null || _webRuntimeFrame.hasMatch(method) ? null : method;
+}
+
 /// Best-effort name of the call site that produced a failure, for use as
 /// [Failure.title].
 ///
@@ -234,7 +251,7 @@ String failureOrigin({
 
     final match =
         _framedMethod.firstMatch(line) ?? _bareMethod.firstMatch(line);
-    final method = match?.group(1);
+    final method = match?.group(1) ?? _webMethod(line);
     if (method != null) return method;
   }
   return 'Unknown Location';

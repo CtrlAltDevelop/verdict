@@ -203,6 +203,24 @@ void main() {
   });
 
   group('failureOrigin', () {
+    test('reads V8 web frames, skipping the dart2js throw helpers', () {
+      final trace = StackTrace.fromString(
+        'FormatException: x\n'
+        '    at Object.throwExpression (http://h/main.dart.js:504:64)\n'
+        '    at Repo.load\$0 (http://h/main.dart.js:3898:11)',
+      );
+
+      expect(failureOrigin(stackTrace: trace), 'Repo.load\$0');
+    });
+
+    test('reads Firefox and Safari web frames', () {
+      final trace = StackTrace.fromString(
+        '@http://h/main.dart.js:1:2\nloadUser@http://h/main.dart.js:3:4',
+      );
+
+      expect(failureOrigin(stackTrace: trace), 'loadUser');
+    });
+
     test('names the calling function', () {
       expect(namedCaller(), contains('namedCaller'));
     });
