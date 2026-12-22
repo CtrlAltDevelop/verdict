@@ -14,6 +14,8 @@
 /// ```
 library;
 
+export 'src/backoff.dart';
+export 'src/conversions.dart';
 export 'src/failure.dart';
 export 'src/failure_mapper.dart';
 export 'src/result.dart';
