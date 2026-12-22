@@ -95,6 +95,110 @@ sealed class Result<T> {
       if (result case Err(:final failure)) index: failure,
   };
 
+  /// Splits [results] into the successful values and the failures, each in
+  /// input order — for keeping what worked while reporting what did not.
+  ///
+  /// ```dart
+  /// final (users, failures) = Result.partition(results);
+  /// ```
+  static (List<T>, List<Failure>) partition<T>(Iterable<Result<T>> results) {
+    final values = <T>[];
+    final failures = <Failure>[];
+    for (final result in results) {
+      switch (result) {
+        case Ok(:final value):
+          values.add(value);
+        case Err(:final failure):
+          failures.add(failure);
+      }
+    }
+    return (values, failures);
+  }
+
+  /// Applies [transform] to each of [items] and [collect]s the results,
+  /// calling it no further after the first [Err].
+  ///
+  /// ```dart
+  /// Result.traverse(['1', '2'], parseInt); // Ok([1, 2])
+  /// ```
+  static Result<List<R>> traverse<T, R>(
+    Iterable<T> items,
+    Result<R> Function(T item) transform,
+  ) {
+    final values = <R>[];
+    for (final item in items) {
+      switch (transform(item)) {
+        case Ok(:final value):
+          values.add(value);
+        case Err(:final failure):
+          return Err<List<R>>(failure);
+      }
+    }
+    return Ok<List<R>>(values);
+  }
+
+  /// The asynchronous [traverse], with at most [concurrency] calls of
+  /// [transform] in flight. Values come back in input order.
+  ///
+  /// After an [Err] (or a throw) no further item is started; calls already
+  /// running are awaited first. With several failures, the one for the
+  /// earliest item is returned.
+  ///
+  /// ```dart
+  /// await Result.traverseAsync(ids, repository.getUser, concurrency: 4);
+  /// ```
+  static Future<Result<List<R>>> traverseAsync<T, R>(
+    Iterable<T> items,
+    Future<Result<R>> Function(T item) transform, {
+    required int concurrency,
+  }) async {
+    if (concurrency < 1) {
+      throw ArgumentError.value(concurrency, 'concurrency', 'must be >= 1');
+    }
+    final pending = items.toList();
+    final results = List<Result<R>?>.filled(pending.length, null);
+    var next = 0;
+    var stopped = false;
+    Future<void> worker() async {
+      while (!stopped && next < pending.length) {
+        final index = next++;
+        try {
+          final result = await transform(pending[index]);
+          results[index] = result;
+          if (result.isErr) stopped = true;
+        } catch (_) {
+          stopped = true;
+          rethrow;
+        }
+      }
+    }
+
+    await Future.wait([
+      for (var i = 0; i < concurrency && i < pending.length; i++) worker(),
+    ]);
+    // Items never started are null, and only exist after an earlier `Err`.
+    return collect(results.nonNulls);
+  }
+
+  /// The concurrent [zip] of two futures: both are awaited, and on failure
+  /// [a]'s wins.
+  ///
+  /// ```dart
+  /// await Result.zipAsync(repo.getUser(id), repo.getCart(id));
+  /// ```
+  static Future<Result<(A, B)>> zipAsync<A, B>(
+    Future<Result<A>> a,
+    Future<Result<B>> b,
+  ) async {
+    late final Result<A> first;
+    late final Result<B> second;
+    await Future.wait<void>([
+      a.then<void>((result) => first = result),
+      b.then<void>((result) => second = result),
+    ]);
+    return zip(first, second);
+  }
+
   /// Combines two independent results into a record of both values.
   ///
   /// Unlike [flatMap], neither result depends on the other, so both are
