@@ -1,9 +1,6 @@
-## Unreleased
-
-- Lowered the SDK floor to Dart 3.4.0.
-
 ## 2.5.0
 
+- Lowered the SDK floor to Dart 3.4.0.
 - Added `Result.partition`, `Result.traverse`, `Result.traverseAsync` (with a
   concurrency limit) and `Result.zipAsync`.
 - Added `Future<T>.toResult` and `Stream<T>.toResults`.
