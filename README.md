@@ -208,6 +208,24 @@ await stream.collect(); // Result<List<T>>, stops at the first Err
 Failure.fromJson(jsonDecode(body) as Map<String, Object?>); // inverse of toJson
 ```
 
+### Batches, backoff and throwing APIs
+
+```dart
+final (users, failures) = Result.partition(results);  // keep what worked
+Result.traverse(['1', '2'], parseInt);                // stops at the first Err
+await Result.traverseAsync(ids, repo.getUser, concurrency: 4);
+await Result.zipAsync(repo.getUser(id), repo.getCart(id));
+
+await api.fetchUser(id).toResult(mapper);             // Future<Result<User>>
+socket.messages.toResults(mapper);                    // errors become Err events
+
+await Result.retry(
+  () => repo.getUser(id),
+  delayBetweenAttempts: exponentialBackoff(),         // capped, with jitter
+  retryIf: (failure) => failure.isRetryable,          // network, 429, 5xx
+);
+```
+
 ## Failure
 
 Five variants, chosen so the UI can pick a different response for each:
@@ -285,6 +303,19 @@ const mapper = CompositeFailureMapper(
 `CompositeFailureMapper` tries each mapper in order and uses the first that
 does not return `null`; `DefaultFailureMapper` is a catch-all that surfaces an
 `Exception`'s message as an `UnknownFailure`.
+
+For a one-expression mapping, `TypedFailureMapper` saves the class, and
+`onFailure` sees every failure the composite produces:
+
+```dart
+final mapper = CompositeFailureMapper(
+  [TypedFailureMapper<FormatException>(
+    (error, _) => UnknownFailure(title: 'parse', message: error.message),
+  )],
+  fallback: const DefaultFailureMapper(),
+  onFailure: (failure, error, stackTrace) => log(failure.message),
+);
+```
 
 ### HTTP statuses and timeouts
 
