@@ -78,7 +78,14 @@ sealed class Failure extends Equatable {
   /// meant for a debugger or a crash reporter's own structured fields, not
   /// for JSON that might be rendered or stored.
   Map<String, Object?> toMap() => {
-    'type': runtimeType.toString(),
+    // Spelled out: `runtimeType` is renamed by minified web builds.
+    'type': switch (this) {
+      ApiFailure() => 'ApiFailure',
+      NetworkFailure() => 'NetworkFailure',
+      UnknownFailure() => 'UnknownFailure',
+      AuthFailure() => 'AuthFailure',
+      CancelledFailure() => 'CancelledFailure',
+    },
     'title': title,
     'message': message,
     if (referenceId != null) 'referenceId': referenceId,
