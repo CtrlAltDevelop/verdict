@@ -1,3 +1,7 @@
+## Unreleased
+
+- Search engines: canonical URL, clearer title, description and introduction on the published web page.
+
 ## 2.5.0
 
 - Lowered the SDK floor to Dart 3.4.0.
