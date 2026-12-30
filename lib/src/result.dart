@@ -888,18 +888,17 @@ extension FutureResult<T> on Future<Result<T>> {
 /// Helpers for streams of results.
 extension StreamResult<T> on Stream<Result<T>> {
   /// The values of the [Ok] events, dropping failures.
-  Stream<T> get oks async* {
-    await for (final result in this) {
-      if (result case Ok(:final value)) yield value;
-    }
-  }
+  ///
+  /// A broadcast stream stays broadcast, and cancelling cancels the source at
+  /// once. Stream errors are passed on and do not end the stream.
+  Stream<T> get oks => where((result) => result is Ok<T>)
+      .map((result) => (result as Ok<T>).value);
 
   /// The failures of the [Err] events, dropping values.
-  Stream<Failure> get failures async* {
-    await for (final result in this) {
-      if (result case Err(:final failure)) yield failure;
-    }
-  }
+  ///
+  /// Behaves like [oks] with respect to broadcasting, cancelling and errors.
+  Stream<Failure> get failures => where((result) => result is Err<T>)
+      .map((result) => (result as Err<T>).failure);
 
   /// Drains the stream into one result, like [Result.collect].
   ///
