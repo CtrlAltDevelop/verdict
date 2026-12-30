@@ -67,6 +67,78 @@ sealed class Result<T> {
   ) async =>
       collect(await Future.wait(results));
 
+  /// [collect] for a map: every value under its original key, or the first
+  /// [Err] in the map's iteration order.
+  ///
+  /// ```dart
+  /// Result.collectMap({'age': parseAge(a), 'size': parseSize(s)});
+  /// ```
+  static Result<Map<K, V>> collectMap<K, V>(Map<K, Result<V>> results) {
+    final values = <K, V>{};
+    for (final entry in results.entries) {
+      switch (entry.value) {
+        case Ok(:final value):
+          values[entry.key] = value;
+        case Err(:final failure):
+          return Err<Map<K, V>>(failure);
+      }
+    }
+    return Ok<Map<K, V>>(values);
+  }
+
+  /// Awaits every future in [results] concurrently, then [collectMap]s them.
+  static Future<Result<Map<K, V>>> collectMapAsync<K, V>(
+    Map<K, Future<Result<V>>> results,
+  ) async {
+    final keys = results.keys.toList();
+    final settled = await Future.wait([for (final key in keys) results[key]!]);
+    return collectMap(Map<K, Result<V>>.fromIterables(keys, settled));
+  }
+
+  /// Folds [items] into one value with a step that may fail, stopping at the
+  /// first [Err].
+  ///
+  /// ```dart
+  /// Result.foldAll(lines, Cart.empty(), (cart, line) => cart.add(line));
+  /// ```
+  static Result<S> foldAll<S, T>(
+    Iterable<T> items,
+    S initial,
+    Result<S> Function(S accumulated, T item) combine,
+  ) {
+    var accumulated = initial;
+    for (final item in items) {
+      switch (combine(accumulated, item)) {
+        case Ok(:final value):
+          accumulated = value;
+        case Err(:final failure):
+          return Err<S>(failure);
+      }
+    }
+    return Ok<S>(accumulated);
+  }
+
+  /// Rebuilds a result from the map [ResultSerialization.toMap] produced.
+  ///
+  /// [decode] reads the `ok` entry; the `error` entry goes through
+  /// [Failure.fromJson]. A map with neither yields an [UnknownFailure]. A
+  /// throw from [decode] is not caught.
+  static Result<T> fromJson<T>(
+    Map<String, Object?> json,
+    T Function(Object? value) decode,
+  ) {
+    if (json.containsKey('ok')) return Ok<T>(decode(json['ok']));
+    final error = json['error'];
+    return Err<T>(
+      error is Map
+          ? Failure.fromJson(error.cast<String, Object?>())
+          : const UnknownFailure(
+              title: 'Result.fromJson',
+              message: 'Neither an "ok" nor an "error" entry.',
+            ),
+    );
+  }
+
   /// Collects every [Failure] in [results], instead of stopping at the first
   /// one like [collect] does.
   ///

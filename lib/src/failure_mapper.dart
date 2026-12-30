@@ -353,3 +353,18 @@ class TimeoutFailureMapper implements ChainedFailureMapper {
     );
   }
 }
+
+/// Gives back the [Failure] inside a [FailureException], declining anything
+/// else.
+///
+/// Without it, a `valueOrThrow` inside `guard` arrives as an
+/// [UnknownFailure] and the original variant is lost. Put it first in a
+/// [CompositeFailureMapper].
+class FailureExceptionMapper implements ChainedFailureMapper {
+  /// Creates the mapper.
+  const FailureExceptionMapper();
+
+  @override
+  Failure? tryMap(Object error, [StackTrace? stackTrace]) =>
+      error is FailureException ? error.failure : null;
+}
