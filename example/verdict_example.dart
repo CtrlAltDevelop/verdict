@@ -119,6 +119,18 @@ Future<void> main() async {
     await Future.wait(ids.map(repository.getUser)),
   ).map((users) => users.map((user) => user.name).join(', '));
   print('collected: ${users.getOrElseWith((f) => f.message)}');
+
+  // Recover from one kind of failure only; anything else stays an Err.
+  final offline = await repository
+      .getUser('slow')
+      .recoverOn<NetworkFailure>((_) => const User('cached Ada'));
+  print('offline: ${offline.map((user) => user.name)}');
+
+  // Callers asking for the same id while it is in flight share one request.
+  final flight = SingleFlight<String, User>();
+  Future<Result<User>> shared() =>
+      flight.run('ada', () => repository.getUser('ada'));
+  print('shared one call: ${identical(shared(), shared())}');
 }
 
 /// Presentation picks copy from the failure *type*, never from

@@ -22,7 +22,7 @@ Duration Function(int attempt) exponentialBackoff({
   double jitter = 0.5,
   math.Random? random,
 }) {
-  if (jitter < 0 || jitter > 1) {
+  if (!(jitter >= 0 && jitter <= 1)) {
     throw ArgumentError.value(jitter, 'jitter', 'must be between 0 and 1');
   }
   final source = random ?? math.Random();

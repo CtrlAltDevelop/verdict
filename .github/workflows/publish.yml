@@ -6,6 +6,8 @@
 # there lands here without a bump. That ref is mutable: whoever can push to
 # ci-workflows can publish this package. Pin a tag if that stops being fine.
 
+# Creating a GitHub release from main pushes the v<version> tag that starts this;
+# a tag without a release publishes nothing.
 name: Publish
 
 on:
@@ -15,8 +17,19 @@ on:
 permissions: {}
 
 jobs:
+  release:
+    name: A GitHub release exists
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
+
   publish:
     name: Publish
+    needs: release
     uses: CtrlAltDevelop/ci-workflows/.github/workflows/dart-publish.yml@main
     permissions:
       contents: read

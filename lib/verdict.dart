@@ -15,7 +15,11 @@
 library;
 
 export 'src/backoff.dart';
+export 'src/chaining.dart';
 export 'src/conversions.dart';
 export 'src/failure.dart';
 export 'src/failure_mapper.dart';
 export 'src/result.dart';
+export 'src/serialization.dart';
+export 'src/single_flight.dart';
+export 'src/stream_chaining.dart';

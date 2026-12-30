@@ -1,17 +1,13 @@
-# Publishes the example to https://ctrlaltdev.me/verdict/
+# Deploys the demo after a release has been published to pub.dev. workflow_run
+# runs on main, which the github-pages environment requires.
 # Repo Settings → Pages → Source must be "GitHub Actions".
-#
-# The package is pure Dart, so there is no Flutter web build to run: the
-# console example in example/ is compiled to JavaScript with the SDK's own
-# dart2js and dropped next to example/web/index.html, which runs it in the
-# page. Nothing here is a dependency of the published package.
 
 name: Pages
 
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+  workflow_run:
+    workflows: [Publish]
+    types: [completed]
 
 concurrency:
   group: pages
@@ -21,6 +17,7 @@ permissions: {}
 
 jobs:
   build:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     name: Build
     runs-on: ubuntu-latest
     permissions:

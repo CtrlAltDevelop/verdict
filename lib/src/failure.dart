@@ -63,6 +63,21 @@ sealed class Failure extends Equatable {
   /// Excluded from equality — see [cause].
   final StackTrace? stackTrace;
 
+  /// A copy of this failure, of the same variant, with the given fields
+  /// replaced.
+  ///
+  /// For re-labelling a [Failure] without knowing which one it is:
+  ///
+  /// ```dart
+  /// result.mapFailure((f) => f.copyWith(title: 'loadCart'));
+  /// ```
+  Failure copyWith({
+    String? title,
+    String? message,
+    Object? cause,
+    StackTrace? stackTrace,
+  });
+
   /// Whether trying the same call again later could plausibly succeed.
   ///
   /// True for a [NetworkFailure], and for an [ApiFailure] whose [code] is
@@ -79,8 +94,17 @@ sealed class Failure extends Equatable {
   List<Object?> get props => [title, message, referenceId, code];
 
   @override
-  String toString() => '$runtimeType(title: $title, message: $message, '
+  String toString() => '$_typeName(title: $title, message: $message, '
       'code: $code, referenceId: $referenceId)';
+
+  // Spelled out: `runtimeType` is renamed by minified web builds.
+  String get _typeName => switch (this) {
+        ApiFailure() => 'ApiFailure',
+        NetworkFailure() => 'NetworkFailure',
+        UnknownFailure() => 'UnknownFailure',
+        AuthFailure() => 'AuthFailure',
+        CancelledFailure() => 'CancelledFailure',
+      };
 
   /// A JSON-safe map of this failure's displayable fields, for logging or an
   /// error response.
@@ -89,14 +113,7 @@ sealed class Failure extends Equatable {
   /// meant for a debugger or a crash reporter's own structured fields, not
   /// for JSON that might be rendered or stored.
   Map<String, Object?> toMap() => {
-        // Spelled out: `runtimeType` is renamed by minified web builds.
-        'type': switch (this) {
-          ApiFailure() => 'ApiFailure',
-          NetworkFailure() => 'NetworkFailure',
-          UnknownFailure() => 'UnknownFailure',
-          AuthFailure() => 'AuthFailure',
-          CancelledFailure() => 'CancelledFailure',
-        },
+        'type': _typeName,
         'title': title,
         'message': message,
         if (referenceId != null) 'referenceId': referenceId,
@@ -115,7 +132,8 @@ sealed class Failure extends Equatable {
   factory Failure.fromJson(Map<String, Object?> json) {
     final title = json['title'] as String? ?? '';
     final message = json['message'] as String? ?? '';
-    final code = json['code'] as int?;
+    // `num`: outside the web, a server's `500.0` decodes as a double.
+    final code = (json['code'] as num?)?.toInt();
     final referenceId = json['referenceId'] as String?;
     return switch (json['type']) {
       'ApiFailure' => ApiFailure(
@@ -153,6 +171,7 @@ final class ApiFailure extends Failure {
   });
 
   /// A copy of this failure with the given fields replaced.
+  @override
   ApiFailure copyWith({
     String? title,
     String? message,
@@ -186,6 +205,7 @@ final class NetworkFailure extends Failure {
   });
 
   /// A copy of this failure with the given fields replaced.
+  @override
   NetworkFailure copyWith({
     String? title,
     String? message,
@@ -216,6 +236,7 @@ final class UnknownFailure extends Failure {
   });
 
   /// A copy of this failure with the given fields replaced.
+  @override
   UnknownFailure copyWith({
     String? title,
     String? message,
@@ -244,6 +265,7 @@ final class AuthFailure extends Failure {
   });
 
   /// A copy of this failure with the given fields replaced.
+  @override
   AuthFailure copyWith({
     String? title,
     String? message,
@@ -273,6 +295,7 @@ final class CancelledFailure extends Failure {
   });
 
   /// A copy of this failure with the given fields replaced.
+  @override
   CancelledFailure copyWith({
     String? title,
     String? message,
