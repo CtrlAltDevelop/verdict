@@ -223,13 +223,13 @@ void main() {
 
     test('names the calling function', () {
       expect(namedCaller(), contains('namedCaller'));
-    });
+    }, testOn: 'vm'); // dart2js inlines and renames functions.
 
     test('reports anonymous frames as such rather than failing', () {
       final origin = [0].map((_) => failureOrigin()).first;
 
       expect(origin, contains('anonymous'));
-    });
+    }, testOn: 'vm'); // dart2js inlines and renames functions.
 
     test('skips frames from files named in skipFiles', () {
       final origin = failureOrigin(skipFiles: {'failure_mapper_test.dart'});
@@ -247,7 +247,7 @@ void main() {
       // being swallowed.
       expect(namedCaller(), isNot('Unknown Location'));
       expect(namedCaller(), contains('namedCaller'));
-    });
+    }, testOn: 'vm'); // dart2js inlines and renames functions.
 
     test('a failure built through guard names the throwing call site', () {
       final result = guardSync<int>(
