@@ -1,3 +1,31 @@
+## Unreleased
+
+- Added `recoverOn`, `flatTap`, `flatTapAsync`, `onOkAsync` and `onErrAsync`,
+  on `Result` and `Future<Result>`.
+- Added `requireNotNull`, turning an `Ok` holding `null` into an `Err`, on
+  `Result` and `Future<Result>`.
+- Added `Result.collectMap`, `Result.collectMapAsync` and `Result.foldAll`.
+- Added `SingleFlight`, sharing one in-flight call per key.
+- Added `mapOk`, `flatMapOk`, `asyncFlatMapOk` and `partition` on
+  `Stream<Result>`.
+- Added `Result.toMap` and `Result.fromJson`.
+- Added `copyWith` on `Failure` itself, keeping the variant.
+- Added `FailureExceptionMapper`.
+- Performance: `Stream<Result>.oks` and `failures` no longer use `async*`
+  (about 3.5x faster in an AOT benchmark of synchronous sources).
+- Fixed: cancelling `oks` or `failures` left the source subscribed until its
+  next matching event, for ever if none came.
+- Fixed: `oks` and `failures` turned a broadcast stream into a
+  single-subscription one.
+- **Behaviour change:** a stream error no longer ends `oks` or `failures`; it
+  is passed on and later events still arrive, as with `toResults`.
+- Fixed: `Failure.fromJson` threw a `TypeError` for a `code` decoded as a
+  double, such as `500.0`.
+- Fixed: `Failure.toString` printed renamed types in minified web builds.
+- Fixed: `exponentialBackoff` accepted a `NaN` jitter and threw only when
+  the delay was first computed.
+- Fixed: the README's `copyWith` example on a `Failure` did not compile.
+
 ## 2.5.1
 
 No change to the package's API or behaviour.

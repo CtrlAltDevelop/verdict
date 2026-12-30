@@ -223,6 +223,59 @@ await Result.retry(
 );
 ```
 
+### Chaining extras
+
+```dart
+result.recoverOn<NetworkFailure>((f) => cached); // only that variant
+saveUser(user).flatTap(audit.record);             // keeps the user
+await result.onOkAsync(cache.write);              // awaited side effect
+await result.onErrAsync(reporter.send);
+findUser(id).requireNotNull(() => notFound);      // Result<User?> to Result<User>
+```
+
+All of them also work on `Future<Result<T>>`; `flatTapAsync` is the
+`flatTap` for an action that returns a future.
+
+### Maps and folds
+
+```dart
+Result.collectMap({'age': parseAge(a), 'size': parseSize(s)});
+await Result.collectMapAsync({'user': repo.getUser(id)});  // concurrent
+Result.foldAll(lines, Cart.empty(), (cart, l) => cart.add(l)); // stops at Err
+```
+
+### Sharing in-flight calls
+
+`SingleFlight` gives everyone who asks for the same key the call already
+running. It caches nothing: the next request after it settles starts afresh.
+
+```dart
+final users = SingleFlight<String, User>();
+
+Future<Result<User>> getUser(String id) =>
+    users.run(id, () => repository.getUser(id));
+```
+
+### Stream pipelines
+
+```dart
+results.mapOk((user) => user.name);          // Stream<Result<String>>
+results.flatMapOk(validate);
+results.asyncFlatMapOk(repo.getProfile);     // one at a time, in order
+final (values, failures) = await results.partition();
+```
+
+### Serialising a result
+
+```dart
+final text = jsonEncode(result.toMap((user) => user.toJson()));
+
+Result.fromJson(
+  jsonDecode(text) as Map<String, Object?>,
+  (value) => User.fromJson(value! as Map<String, Object?>),
+);
+```
+
 ## Failure
 
 Five variants, chosen so the UI can pick a different response for each:
@@ -239,7 +292,8 @@ Each carries `title`, `message`, and optional `referenceId` and `code`, plus
 optional `cause` and `stackTrace` diagnostics holding the original error.
 Those two are **excluded from equality**, so a failure compares the same
 whether or not the error that produced it was kept — tests can match on
-failures without reconstructing exceptions. Every variant has a `copyWith`.
+failures without reconstructing exceptions. `copyWith` works on any `Failure`
+and keeps its variant.
 
 > **`title` is a diagnostic origin, not display copy.** It holds the call site
 > that produced the failure (see `failureOrigin`) so logs and bug reports can
@@ -320,6 +374,16 @@ final mapper = CompositeFailureMapper(
 `AuthFailure`, 408/504 to `NetworkFailure`, everything else to `ApiFailure`),
 and `TimeoutFailureMapper` turns a `TimeoutException` into a `NetworkFailure`;
 add it to a `CompositeFailureMapper` like any other chained mapper.
+
+`FailureExceptionMapper` gives back the failure inside a `FailureException`,
+so a `valueOrThrow` inside `guard` keeps its variant. Put it first:
+
+```dart
+const mapper = CompositeFailureMapper(
+  [FailureExceptionMapper()],
+  fallback: DefaultFailureMapper(),
+);
+```
 
 ### guard
 
